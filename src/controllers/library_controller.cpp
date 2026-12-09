@@ -393,6 +393,7 @@ void LibraryController::fetch_card_songs(
 {
     tidal::Params params = {
         {"include", "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
+        {"replaceMedia", "items"},
     };
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
@@ -470,6 +471,7 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
     tidal::Params params = {
         {"include",
          "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
+        {"replaceMedia", "items"},
     };
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
