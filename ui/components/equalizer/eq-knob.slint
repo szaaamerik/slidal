@@ -1,3 +1,4 @@
+import { ControlFocusScope, FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { DialArc } from "dial-arc.slint";
 
@@ -36,7 +37,7 @@ export component EqKnob inherits VerticalLayout {
     Rectangle {
         height: Theme.control-xl;
 
-        dial := FocusScope {
+        dial := ControlFocusScope {
             width: self.height;
             height: 100%;
             accessible-role: slider;
@@ -74,11 +75,11 @@ export component EqKnob inherits VerticalLayout {
                 width: Theme.control-lg;
                 height: self.width;
                 border-radius: self.width / 2;
-                background: dial.has-focus || dial-touch.pressed
+                background: dial.focus-visible || dial-touch.pressed
                     ? root.accent.with-alpha(Theme.opacity-tint-hover)
                     : (dial-touch.has-hover ? Theme.hover-bg : Theme.card-bg);
                 border-width: 1px;
-                border-color: dial.has-focus ? root.accent : Theme.border;
+                border-color: dial.focus-visible ? root.accent : Theme.border;
 
                 Rectangle {
                     x: parent.width / 2 + Theme.radius-xl * sin(root.angle) - self.width / 2;
@@ -91,6 +92,7 @@ export component EqKnob inherits VerticalLayout {
             }
 
             dial-touch := TouchArea {
+                pointer-event(event) => { FocusCues.pointer-event(event); }
                 property <float> start-fraction;
                 mouse-cursor: ns-resize;
                 changed pressed => {

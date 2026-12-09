@@ -109,6 +109,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
                                 : static_cast<int>(detail.tracks.size());
 
     view.set_title(slint::SharedString{detail.album.title});
+    view.set_is_explicit(detail.album.is_explicit);
     view.set_version(slint::SharedString{detail.album.version});
     view.set_album_type(slint::SharedString{detail.album.album_type});
     view.set_track_count(track_count);

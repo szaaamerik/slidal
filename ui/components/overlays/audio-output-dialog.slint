@@ -18,7 +18,7 @@ component OutputRow inherits Clickable {
     height: Theme.control-lg;
     border-radius: Theme.radius-m;
     border-width: 1px;
-    border-color: root.has-focus ? Theme.accent : transparent;
+    border-color: root.focus-visible ? Theme.accent : transparent;
     background: root.selected || root.is-pressed ? Theme.selected-bg
         : root.has-hover ? Theme.hover-bg : Theme.card-bg;
     accessible-role: radio-button;

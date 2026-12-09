@@ -14,7 +14,7 @@ export component LinkText inherits Clickable {
     preferred-height: label.preferred-height;
     border-radius: Theme.radius-s;
     border-width: 1px;
-    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-color: root.focus-visible ? Theme.accent-dim : transparent;
 
     accessible-role: button;
     accessible-label: root.text;
@@ -26,7 +26,7 @@ export component LinkText inherits Clickable {
         text: root.text;
         font-size: root.font-size;
         font-weight: root.font-weight;
-        color: root.has-hover || root.has-focus ? root.hover-color : root.text-color;
+        color: root.has-hover || root.focus-visible ? root.hover-color : root.text-color;
         vertical-alignment: center;
         overflow: elide;
         accessible-role: none;

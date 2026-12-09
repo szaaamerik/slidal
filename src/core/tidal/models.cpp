@@ -49,8 +49,10 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
 
     if (const auto attributes = json::field(resource, "attributes")) {
         card.title = json::str(*attributes, "title");
+        card.is_explicit = json::boolean(*attributes, "explicit");
         card.album_type = json::str(*attributes, "albumType");
         card.release_date = json::str(*attributes, "releaseDate");
+        card.duration = iso_duration_seconds(json::str(*attributes, "duration"));
     }
 
     card.cover = artwork_files(resource, "coverArt", included);
@@ -59,7 +61,8 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
     for (const auto &artist : artists)
         card.artist_names.push_back(artist.name);
     if (!artists.empty()) {
-        card.artist_id = artists.front().id;
+        if (artists.size() == 1)
+            card.artist_id = artists.front().id;
         card.subtitle = artists.front().name;
     }
     if (card.subtitle.empty() && card.release_date.size() >= 4)
@@ -89,10 +92,17 @@ MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &incl
     MediaCard card;
     card.id = json::str(resource, "id");
     card.kind = MediaCardKind::playlist;
-    if (const auto attributes = json::field(resource, "attributes"))
-        card.title = json::str(*attributes, "name");
-    card.cover = artwork_files(resource, "coverArt", included);
     card.subtitle = "Playlist";
+    card.owner_id = relationship_reference_id(resource, "owners");
+    if (const auto attributes = json::field(resource, "attributes")) {
+        card.title = json::str(*attributes, "name");
+        card.duration = iso_duration_seconds(json::str(*attributes, "duration"));
+        if (json::str(*attributes, "playlistType") == "MIX") {
+            card.kind = MediaCardKind::mix;
+            card.subtitle = json::str(*attributes, "description");
+        }
+    }
+    card.cover = artwork_files(resource, "coverArt", included);
     if (card.title.empty())
         card.title = "Untitled Playlist";
     return card;
@@ -107,6 +117,9 @@ MediaCard video_card(simdjson::dom::element resource, const IncludedMap &include
         card.title = json::str(*attributes, "title");
     card.cover = artwork_files(resource, "thumbnailArt", included);
     card.subtitle = "Video";
+    const auto artists = parse_artists(resource, included);
+    if (artists.size() == 1)
+        card.artist_id = artists.front().id;
     if (card.title.empty())
         card.title = "Untitled Video";
     return card;
@@ -117,8 +130,10 @@ MediaCard track_card(simdjson::dom::element resource, const IncludedMap &include
     MediaCard card;
     card.id = json::str(resource, "id");
     card.kind = MediaCardKind::track;
-    if (const auto attributes = json::field(resource, "attributes"))
+    if (const auto attributes = json::field(resource, "attributes")) {
         card.title = json::str(*attributes, "title");
+        card.is_explicit = json::boolean(*attributes, "explicit");
+    }
 
     if (const auto artist = relationship_first(resource, "artists", included)) {
         if (const auto attributes = json::field(*artist, "attributes"))
@@ -322,7 +337,11 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
             track.bpm = static_cast<int>(std::lround(bpm));
         track.key = json::str(*attributes, "key");
         track.key_scale = json::str(*attributes, "keyScale");
-        track.is_explicit = json::boolean(*attributes, "explicit");
+        if (const auto explicit_value = json::field(*attributes, "explicit")) {
+            bool rating;
+            if (explicit_value->get_bool().get(rating) == simdjson::SUCCESS)
+                track.explicit_rating = rating;
+        }
 
         if (const auto tags = json::array(*attributes, "mediaTags"))
             for (auto entry : *tags)
@@ -359,7 +378,11 @@ Track Track::video_from_v2(simdjson::dom::element resource, const IncludedMap &i
         track.title = json::str(*attributes, "title");
         track.version = json::str(*attributes, "version");
         track.duration = iso_duration_seconds(json::str(*attributes, "duration"));
-        track.is_explicit = json::boolean(*attributes, "explicit");
+        if (const auto explicit_value = json::field(*attributes, "explicit")) {
+            bool rating;
+            if (explicit_value->get_bool().get(rating) == simdjson::SUCCESS)
+                track.explicit_rating = rating;
+        }
     }
 
     track.cover = artwork_files(resource, "thumbnailArt", included);
@@ -1107,7 +1130,7 @@ DynamicLayout module_layout(std::string_view preview_layout)
         return DynamicLayout::grid;
     if (preview_layout == "LIST")
         return DynamicLayout::list;
-    if (preview_layout == "SHORTCUT")
+    if (preview_layout == "SHORTCUT" || preview_layout == "COMPACT")
         return DynamicLayout::shortcut;
     return DynamicLayout::unknown;
 }
@@ -1147,11 +1170,27 @@ DynamicModule module_from(simdjson::dom::element resource, const IncludedMap &in
     if (const auto attributes = json::field(resource, "attributes")) {
         module.title = json::str(*attributes, "title");
         module.layout = module_layout(json::str(*attributes, "previewLayout"));
+        module.view_all_layout = module_layout(json::str(*attributes, "viewAllLayout"));
     }
 
     const auto relationships = json::field(resource, "relationships");
     if (!relationships)
         return module;
+
+    if (const auto seed = json::field(*relationships, "seedItem")) {
+        if (const auto reference = json::field(*seed, "data")) {
+            auto item = module_item(*reference, included);
+            if (item.is_track) {
+                module.seed.id = std::to_string(item.track.id);
+                module.seed.kind = MediaCardKind::track;
+                module.seed.title = std::move(item.track.title);
+                module.seed.cover = std::move(item.track.cover);
+                module.seed.is_explicit = item.track.explicit_rating.value_or(false);
+            } else {
+                module.seed = std::move(item.card);
+            }
+        }
+    }
 
     const auto relation = json::field(*relationships, "items");
     if (!relation)
@@ -1257,11 +1296,12 @@ std::optional<DynamicModulesPage> parse_dynamic_modules_page(simdjson::dom::elem
 
     const IncludedMap included = build_included_map(root);
     DynamicModulesPage page;
-    if (const auto items = json::array(root, "included")) {
-        for (auto item : *items) {
-            if (json::str(item, "type") != "dynamicModules")
+    if (const auto items = json::array(root, "data")) {
+        for (auto reference : *items) {
+            if (json::str(reference, "type") != "dynamicModules")
                 continue;
-            page.modules.push_back(module_from(item, included));
+            if (const auto module = resolve(included, "dynamicModules", json::str(reference, "id")))
+                page.modules.push_back(module_from(*module, included));
         }
     }
     page.next_cursor = next_page_cursor(root);

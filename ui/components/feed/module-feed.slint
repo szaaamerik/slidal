@@ -1,7 +1,9 @@
 import { Theme } from "../../theme.slint";
 import { ArtistRef, HomeModuleRef } from "../../models/index.slint";
 import { ModuleLayout } from "../../enums/index.slint";
+import { Navigation } from "../../states/index.slint";
 import { CardShelf } from "../media/card-shelf.slint";
+import { HomeShortcuts } from "home-shortcuts.slint";
 import { ListModule } from "list-module.slint";
 
 export component ModuleFeed inherits Rectangle {
@@ -25,18 +27,37 @@ export component ModuleFeed inherits Rectangle {
             width: 100%;
             alignment: start;
 
+            if module.layout == ModuleLayout.shortcuts: HomeShortcuts {
+                cards: module.cards;
+                activated(index) => { root.card-activated(i, index); }
+            }
+
             if module.layout == ModuleLayout.list: ListModule {
                 title: module.title;
+                seed: module.seed;
                 entries: module.rows;
+                view-all-id: module.view-all-id;
+                view-all => {
+                    Navigation.open-feed-module(module.view-all-id,
+                        module.seed.length == 0 ? module.title : @tr("{0} {1}", module.title, module.seed[0].title),
+                        module.view-all-layout, module.refresh-seed);
+                }
                 current-track-id: root.current-track-id;
                 activated(row-index) => { root.row-activated(i, row-index); }
                 open-artist(artist) => { root.open-artist(artist); }
                 open-album(id) => { root.open-album(id); }
             }
 
-            if module.layout != ModuleLayout.list: CardShelf {
+            if module.layout == ModuleLayout.grid: CardShelf {
                 title: module.custom-mixes ? @tr("Custom mixes") : module.title;
+                seed: module.seed;
                 items: module.cards;
+                view-all-id: module.view-all-id;
+                view-all => {
+                    Navigation.open-feed-module(module.view-all-id,
+                        module.seed.length == 0 ? module.title : @tr("{0} {1}", module.title, module.seed[0].title),
+                        ModuleLayout.grid, module.refresh-seed);
+                }
                 activated(card-index) => { root.card-activated(i, card-index); }
             }
         }

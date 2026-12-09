@@ -1,12 +1,13 @@
+import { Clickable } from "../primitives/clickable.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Player } from "../../states/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { SongInfo } from "../media/song-info.slint";
-import { TrackContextMenu } from "../song-list/track-context-menu.slint";
+import { TrackContextMenu } from "../context-menus/track-context-menu.slint";
 
-export component QueueRow inherits Rectangle {
+export component QueueRow inherits Clickable {
     in property <Song> song;
     in property <int> row-index: -1;
     in property <bool> is-history: false;
@@ -15,6 +16,7 @@ export component QueueRow inherits Rectangle {
     private property <length> menu-x;
     private property <length> menu-y;
     private property <length> menu-width: Theme.menu-width;
+    private property <bool> track-menu-open: row-menu.is-open;
 
     callback activated;
     callback open-artist(ArtistRef);
@@ -22,7 +24,7 @@ export component QueueRow inherits Rectangle {
 
     height: Theme.control-xl;
     border-radius: Theme.radius-s;
-    background: row-touch.has-hover ? Theme.hover-bg : transparent;
+    background: root.has-hover ? Theme.hover-bg : transparent;
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
@@ -30,21 +32,21 @@ export component QueueRow inherits Rectangle {
         + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name);
     accessible-action-default => { root.activated(); }
 
-    row-touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            if (!actions-touch.has-hover) {
-                root.activated();
-            }
+    clicked => {
+        if !actions-touch.has-hover {
+            root.activated();
         }
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
-                root.menu-x = Math.min(row-touch.mouse-x, root.width - root.menu-width);
-                root.menu-y = row-touch.mouse-y + Theme.spacing-xs;
-                row-menu.show();
-            }
-        }
+    }
 
+    pointer-event(event) => {
+        if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+            root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
+            root.menu-y = root.mouse-y + Theme.spacing-xs;
+            row-menu.show();
+        }
+    }
+
+    Rectangle {
         HorizontalLayout {
             padding-left: Theme.spacing-xs;
             padding-right: Theme.spacing-sm;
@@ -63,13 +65,13 @@ export component QueueRow inherits Rectangle {
 
             actions := Rectangle {
                 horizontal-stretch: 0;
-                visible: row-touch.has-hover;
+                visible: root.has-hover || root.focus-visible || actions-touch.has-hover || row-more.has-focus || row-remove.has-focus || root.track-menu-open;
 
                 actions-touch := TouchArea {
                     HorizontalLayout {
                         spacing: Theme.spacing-xs;
 
-                        IconButton {
+                        row-remove := IconButton {
                             compact: true;
                             flat: true;
                             icon-commands: Icons.cancel;
@@ -85,7 +87,7 @@ export component QueueRow inherits Rectangle {
                             }
                         }
 
-                        IconButton {
+                        row-more := IconButton {
                             compact: true;
                             flat: true;
                             icon-commands: Icons.more-horizontal;

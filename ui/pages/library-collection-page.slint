@@ -6,8 +6,8 @@ import { Layout, Navigation } from "../states/index.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
 import {
-    CollectionItemMenu,
-} from "../components/media/collection-item-menu.slint";
+    MediaContextMenu, MediaMenu,
+} from "../components/context-menus/media-context-menu.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
@@ -25,7 +25,7 @@ export component LibraryCollectionPage inherits PageSurface {
     in property <bool> show-create-playlist: false;
     in property <bool> show-create-folder: false;
     in property <bool> show-join: false;
-    in property <bool> card-menu-enabled: false;
+    in property <bool> can-move-card-to-folder: false;
     in property <bool> in-folder: false;
     in property <string> page-folder-id;
     in property <[SortOption]> sort-options;
@@ -47,9 +47,11 @@ export component LibraryCollectionPage inherits PageSurface {
     private property <bool> loaded: !root.is-loading && root.load-error == "";
     private property <bool> compact-header: root.width < Theme.compact-width-threshold;
     private property <int> menu-index: -1;
+    private property <bool> card-menu-open: card-menu.is-open;
     private property <MediaCardRef> menu-target;
+    private property <bool> menu-favorite;
     private property <string> menu-folder-id;
-    private property <bool> menu-target-valid: root.visible && root.loaded && root.card-menu-enabled
+    private property <bool> menu-target-valid: root.visible && root.loaded
         && root.menu-folder-id == root.page-folder-id
         && root.menu-index >= 0 && root.menu-index < root.cards.length
         && root.cards[root.menu-index].id == root.menu-target.id
@@ -64,11 +66,11 @@ export component LibraryCollectionPage inherits PageSurface {
     private property <length> menu-y: 0px;
 
     function open-menu(index: int, x: length, y: length) {
-        if !root.card-menu-enabled || !root.loaded || index < 0 || index >= root.cards.length {
+        if !root.loaded || index < 0 || index >= root.cards.length {
             return;
         }
         let card = root.cards[index];
-        if card.id == "" || (card.kind != MediaKind.playlist && (root.in-folder || card.kind != MediaKind.folder)) {
+        if card.id == "" || !MediaMenu.supports(card.kind) {
             return;
         }
         root.menu-index = index;
@@ -76,6 +78,7 @@ export component LibraryCollectionPage inherits PageSurface {
         root.menu-folder-id = root.page-folder-id;
         root.menu-x = x - root.absolute-position.x;
         root.menu-y = y - root.absolute-position.y;
+        root.menu-favorite = MediaMenu.is-favorite(root.menu-target.kind, root.menu-target.id);
         card-menu.show();
     }
 
@@ -259,8 +262,8 @@ export component LibraryCollectionPage inherits PageSurface {
         if root.loaded && root.cards.length > 0: MediaGrid {
             vertical-stretch: 1;
             cards: root.cards;
+            local-menu-index: root.card-menu-open ? root.menu-index : -1;
             bottom-inset: Layout.page-bottom-inset;
-            menu-enabled: root.card-menu-enabled;
 
             activated(index) => { Navigation.open-card(root.cards[index].kind, root.cards[index].id); }
             menu-requested(index, x, y) => { root.open-menu(index, x, y); }
@@ -303,12 +306,14 @@ export component LibraryCollectionPage inherits PageSurface {
         }
     }
 
-    card-menu := CollectionItemMenu {
-        x: root.menu-x;
-        y: root.menu-y;
+    card-menu := MediaContextMenu {
+        x: Math.max(0px, Math.min(root.menu-x, root.width - self.width));
+        y: Math.max(0px, Math.min(root.menu-y, root.height - self.height));
         target: root.menu-target;
+        favorite: root.menu-favorite;
         target-valid: root.menu-target-valid;
         parent-folder-id: root.menu-folder-id;
+        can-move-to-folder: root.can-move-card-to-folder;
 
         play(id, title, shuffled) => {
             card-menu.close();

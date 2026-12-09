@@ -1565,3 +1565,15 @@ msgstr "Odtwarzanie wideo wymaga przetwarzania dźwięku."
 
 msgid "{0}. {1}"
 msgstr "{0}. {1}"
+
+msgid "{0} hr {1} min"
+msgstr "{0} godz. {1} min"
+
+msgid "{0} hr"
+msgstr "{0} godz."
+
+msgid "{0} min"
+msgstr "{0} min"
+
+msgid "{0} sec"
+msgstr "{0} s"

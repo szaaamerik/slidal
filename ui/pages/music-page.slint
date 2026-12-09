@@ -1,3 +1,4 @@
+import { Clickable } from "../components/primitives/clickable.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { MusicTab, PlaybackContext } from "../enums/index.slint";
@@ -10,7 +11,7 @@ import {
 import { FeedPage } from "feed-page.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 
-component MusicTabButton inherits Rectangle {
+component MusicTabButton inherits Clickable {
     in property <MusicTab> tab;
     in property <string> icon;
     in property <int> icon-viewbox: 16;
@@ -29,7 +30,7 @@ component MusicTabButton inherits Rectangle {
         viewbox-width: root.icon-viewbox;
         viewbox-height: root.icon-viewbox;
         commands: root.icon;
-        fill: MusicView.tab == root.tab || touch.has-hover
+        fill: MusicView.tab == root.tab || root.has-hover
             ? Theme.text-primary
             : Theme.text-secondary;
     }
@@ -40,14 +41,14 @@ component MusicTabButton inherits Rectangle {
         text: root.label;
         font-size: Theme.body-size;
         font-weight: Theme.font-weight-semibold;
-        color: MusicView.tab == root.tab || touch.has-hover
+        color: MusicView.tab == root.tab || root.has-hover
             ? Theme.text-primary
             : Theme.text-secondary;
     }
 
-    touch := TouchArea {
-        clicked => { root.selected(root.tab); }
-    }
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    clicked => { root.selected(root.tab); }
 
     Rectangle {
         x: 0;

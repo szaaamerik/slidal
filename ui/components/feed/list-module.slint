@@ -1,16 +1,25 @@
 import { Theme } from "../../theme.slint";
-import { ArtistRef, HomeRowRef } from "../../models/index.slint";
+import { ArtistRef, HomeRowRef, MediaCardRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
+import { ViewAllLink } from "view-all-link.slint";
+import { ShelfHeading } from "../media/shelf-heading.slint";
+import { GridLayout } from "../primitives/grid-layout.slint";
 import { ModuleRow } from "module-row.slint";
 
 export component ListModule inherits Rectangle {
     in property <string> title;
+    in property <[MediaCardRef]> seed;
     in property <[HomeRowRef]> entries: [];
     in property <int> current-track-id: 0;
 
+    in property <string> view-all-id;
     callback activated(int);
+    callback view-all;
     callback open-artist(ArtistRef);
     callback open-album(int);
+
+    private property <int> columns: GridLayout.compute-columns(
+        root.width, Theme.card-width + 2 * Theme.spacing-md, Theme.spacing-sm, 3);
 
     width: 100%;
     height: module-layout.preferred-height;
@@ -20,25 +29,39 @@ export component ListModule inherits Rectangle {
         spacing: Theme.spacing-sm;
         alignment: start;
 
-        if root.title != "": Text {
-            text: root.title;
-            font-size: Theme.section-size;
-            font-weight: Theme.font-weight-semibold;
-            color: Theme.text-primary;
-            overflow: elide;
-            accessible-role: none;
+        if root.title != "" || root.seed.length > 0 || root.view-all-id != "": HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            cross-axis-alignment: center;
+
+            ShelfHeading {
+                title: root.title;
+                seed: root.seed;
+            }
+
+            if root.view-all-id != "": ViewAllLink {
+                module-id: root.view-all-id;
+                clicked => { root.view-all(); }
+            }
         }
 
-        if root.title != "": Rectangle {
+        if root.title != "" || root.seed.length > 0 || root.view-all-id != "": Rectangle {
             height: Theme.spacing-sm;
         }
 
-        for entry[i] in root.entries: ModuleRow {
-            item: entry;
-            is-current: entry.kind == MediaKind.track && root.current-track-id == entry.song.track.id;
-            activated => { root.activated(i); }
-            open-artist(artist) => { root.open-artist(artist); }
-            open-album(id) => { root.open-album(id); }
+        for row in GridLayout.row-count(root.entries.length, root.columns): HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            alignment: start;
+
+            for column in GridLayout.cols-at-row(root.entries.length, root.columns, row): ModuleRow {
+                private property <int> index: row * root.columns + column;
+
+                width: (root.width - (root.columns - 1) * Theme.spacing-sm) / root.columns;
+                item: root.entries[self.index];
+                is-current: self.item.kind == MediaKind.track && root.current-track-id == self.item.song.track.id;
+                activated => { root.activated(self.index); }
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id) => { root.open-album(id); }
+            }
         }
     }
 }

@@ -31,16 +31,21 @@ class DynamicFeedLoader
     struct Load {
         std::uint64_t generation{0};
         std::vector<tidal::DynamicModule> modules;
+        std::shared_ptr<slint::VectorModel<HomeModuleRef>> model =
+            std::make_shared<slint::VectorModel<HomeModuleRef>>();
+        std::string page_id;
+        std::string next_cursor;
         std::size_t pending{0};
         ModulesReady on_ready;
         Failed on_error;
     };
 
     void fetch_page(const std::shared_ptr<Load> &load);
+    void fetch_next_page(const std::shared_ptr<Load> &load);
     void fetch_missing_items(const std::shared_ptr<Load> &load);
+    void extend_grid_preview(const std::shared_ptr<Load> &load, std::size_t module_index);
     void settle(const std::shared_ptr<Load> &load);
-    [[nodiscard]] std::shared_ptr<slint::VectorModel<HomeModuleRef>>
-    build_modules(const Load &load);
+    void append_modules(const Load &load);
 
     tidal::TidalClient &client_;
     CoverLoader &covers_;

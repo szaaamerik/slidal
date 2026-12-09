@@ -11,6 +11,7 @@
 #include "core/tidal/auth.h"
 #include "core/tidal/config.h"
 #include "core/tidal/json.h"
+#include "core/tidal/radio.h"
 #include "core/tidal/url_policy.h"
 #include "core/webview_runtime.h"
 
@@ -43,6 +44,18 @@ namespace slidal
 
 namespace
 {
+
+std::optional<tidal::fav_kind> card_favorite_kind(MediaKind kind)
+{
+    switch (kind) {
+    case MediaKind::Album: return tidal::fav_kind::album;
+    case MediaKind::Artist: return tidal::fav_kind::artist;
+    case MediaKind::Playlist:
+    case MediaKind::Mix: return tidal::fav_kind::playlist;
+    case MediaKind::Video: return tidal::fav_kind::video;
+    default: return std::nullopt;
+    }
+}
 
 #ifdef _WIN32
 LRESULT CALLBACK resize_corner_subclass(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
@@ -313,6 +326,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       credits_(client_, window_),
       lyrics_(client_, window_),
       mixes_(client_, covers_),
+      feed_module_(client_, favorites_, covers_, window_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Music),
       uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Music),
@@ -393,6 +407,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     });
     nav.on_open_artist([this](int artist_id) {
         open_entry({NavEntry::Artist, std::to_string(artist_id)}, true);
+    });
+    nav.on_open_feed_module([this](const slint::SharedString &id, const slint::SharedString &title,
+                                   ModuleLayout layout, const slint::SharedString &seed) {
+        if (!id.empty())
+            open_entry({.kind = NavEntry::FeedModule, .str_param = std::string{id},
+                        .title = std::string{title}, .module_layout = layout,
+                        .refresh_seed = std::string{seed}}, true);
     });
     nav.on_open_artist_top_tracks([this] {
         open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
@@ -554,6 +575,27 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &folder_id) {
             playlists_.request_delete_folder(std::string{folder_id});
         });
+    auto &media_menu = window_->global<MediaMenu>();
+#ifdef _WIN32
+    const int digitizer = GetSystemMetrics(SM_DIGITIZER);
+    media_menu.set_touch_enabled((digitizer & NID_READY) != 0 &&
+                                 (digitizer & (NID_INTEGRATED_TOUCH | NID_EXTERNAL_TOUCH)) != 0);
+#endif
+    media_menu.on_request([this](const MediaCardRef &target, float x, float y) {
+        window_->invoke_show_media_menu(target, x, y);
+    });
+    media_menu.on_is_favorite([this](MediaKind kind, const slint::SharedString &id) {
+        const auto favorite_kind = card_favorite_kind(kind);
+        return favorite_kind && favorites_.is_favorite(*favorite_kind, id);
+    });
+    media_menu.on_toggle_favorite([this](MediaKind kind, const slint::SharedString &id) {
+        if (const auto favorite_kind = card_favorite_kind(kind); favorite_kind && !id.empty())
+            toggle_favorite(*favorite_kind, std::string{id});
+    });
+    media_menu.on_playback([this](const MediaCardRef &target, bool shuffled, bool queued) {
+        load_card_songs(target, shuffled, queued, {},
+                        std::make_shared<slint::VectorModel<Song>>(), tokens_.session());
+    });
     window_->on_play_playlist_card(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &title,
                bool shuffled) {
@@ -630,6 +672,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     return;
                 albums_.set_track_favorite(*track_id, favorite);
                 artists_.set_track_favorite(*track_id, favorite);
+                feed_module_.set_track_favorite(*track_id, favorite);
                 search_.set_track_favorite(*track_id, favorite);
                 library_.set_track_favorite(*track_id, favorite);
                 library_pages_.set_track_favorite(*track_id, favorite);
@@ -642,6 +685,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 if (!track_id)
                     return;
                 library_.set_video_favorite(*track_id, favorite);
+                feed_module_.set_track_favorite(*track_id, favorite, true);
                 radio_.set_song_favorite(*track_id, favorite, true);
                 player_.set_track_favorite(*track_id, favorite, true);
                 break;
@@ -707,6 +751,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         if (index == language_index(settings_store_.get().language) || !settings_.set_language(index))
             return;
         home_.clear();
+        feed_module_.clear();
         explore_.clear();
         uploads_.clear();
         activity_.clear();
@@ -940,6 +985,68 @@ void AppWindowController::open_profile()
         });
 }
 
+void AppWindowController::load_card_songs(MediaCardRef target, bool shuffled, bool queued,
+                                          std::string cursor,
+                                          std::shared_ptr<slint::VectorModel<Song>> songs,
+                                          std::uint64_t session)
+{
+    const bool artist = target.kind == MediaKind::Artist;
+    const auto on_error = [this, session](const tidal::Error &error) {
+        if (session == tokens_.session()) {
+            const auto fallback = window_->global<UiMessages>().invoke_could_not_load_tracks();
+            window_->global<Notifier>().invoke_show(ui_error(window_, error.message, fallback),
+                                                     NotificationSeverity::Error);
+        }
+    };
+    auto on_page = [this, target, artist, shuffled, queued, songs, session](tidal::PlaylistItemsPage page) {
+        if (session != tokens_.session())
+            return;
+
+        if (artist && page.tracks.size() > ArtistController::top_tracks_preview_limit)
+            page.tracks.resize(ArtistController::top_tracks_preview_limit);
+
+        for (const auto &track : page.tracks) {
+            const auto kind = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
+            songs->push_back(to_song(track, favorites_.is_favorite(kind, std::to_string(track.id))));
+        }
+        if (!artist && !page.next_cursor.empty()) {
+            load_card_songs(target, shuffled, queued, std::move(page.next_cursor), songs, session);
+            return;
+        }
+        if (songs->row_count() == 0)
+            return;
+        if (queued) {
+            window_->global<Player>().invoke_add_songs_to_queue(songs);
+            return;
+        }
+
+        const auto context = artist ? PlaybackContext::Artist
+            : target.kind == MediaKind::Album ? PlaybackContext::Album : PlaybackContext::Radio;
+        player_.play_songs(songs, shuffled, {context, target.id, target.title});
+    };
+
+    if (target.kind == MediaKind::Mix) {
+        tidal::fetch_radio_page(client_, std::string{target.id}, std::move(cursor),
+                                std::move(on_page), on_error);
+        return;
+    }
+
+    tidal::Params params;
+    if (artist) {
+        params.emplace_back("collapseBy", "FINGERPRINT");
+        params.emplace_back("include", "tracks,tracks.artists,tracks.albums,tracks.albums.coverArt");
+    } else {
+        params.emplace_back("include", "items,items.artists,items.albums,items.albums.coverArt");
+    }
+    if (!cursor.empty())
+        params.emplace_back("page[cursor]", std::move(cursor));
+
+    const auto route = artist ? tidal::routes::artist_tracks(target.id)
+                              : tidal::routes::album_items(target.id);
+    client_.get_json<tidal::PlaylistItemsPage>(route, std::move(params), tidal::parse_playlist_items,
+                                            std::move(on_page), on_error);
+}
+
 void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 {
     const auto done = [this, kind, id](std::optional<tidal::Error> error) {
@@ -1034,7 +1141,8 @@ bool AppWindowController::open_share_link(std::string_view text)
                 }
                 recent_store_.record_item({.id = std::to_string(track.id), .title = track.title,
                                             .subtitle = track.artists.empty() ? std::string{} : track.artists.front().name,
-                                            .cover = std::move(track.cover), .kind = tidal::MediaCardKind::track});
+                                            .cover = std::move(track.cover), .kind = tidal::MediaCardKind::track,
+                                            .is_explicit = track.explicit_rating.value_or(false)});
                 open_entry({.kind = NavEntry::Album, .str_param = std::to_string(track.album_id),
                             .linked_track_id = track.id}, true);
             },
@@ -1081,6 +1189,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
             case NavEntry::Album:
             case NavEntry::Artist:
             case NavEntry::ArtistTopTracks:
+            case NavEntry::FeedModule:
             case NavEntry::Radio:
             case NavEntry::AlbumCredits:
             case NavEntry::TrackCredits:
@@ -1103,6 +1212,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     // Parks every page active-but-hidden; the arm timer dwell lets the renderer
     // store the incoming page's pose from the transition set above. Without it
     // the entered-state animation replays the previous navigation's pose.
+    navigation.set_returned_feed_module({});
     navigation.set_armed(false);
     navigation.set_tick(navigation.get_tick() + 1);
 
@@ -1140,6 +1250,9 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     case NavEntry::Artist:
         artists_.open(entry.str_param);
         break;
+    case NavEntry::FeedModule:
+        feed_module_.open(entry.str_param, entry.title, entry.module_layout, entry.refresh_seed);
+        break;
     case NavEntry::ArtistTopTracks:
         artists_.open_top_tracks(entry.str_param);
         break;
@@ -1173,9 +1286,13 @@ void AppWindowController::go_back()
 {
     if (history_cursor_ <= 0)
         return;
+    const auto &origin = history_[history_cursor_];
     --history_cursor_;
     window_->global<Navigation>().set_transition(NavTransition::SlideBack);
-    open_entry(history_[history_cursor_], false);
+    const auto &destination = history_[history_cursor_];
+    open_entry(destination, false);
+    if (origin.kind == NavEntry::FeedModule && destination.kind == NavEntry::Music)
+        window_->global<Navigation>().set_returned_feed_module(slint::SharedString{origin.str_param});
 }
 
 void AppWindowController::go_forward()
@@ -1222,6 +1339,7 @@ void AppWindowController::sign_out()
     search_.clear();
     lyrics_.reset();
     mixes_.clear();
+    feed_module_.clear();
     home_.set_prefix(nullptr);
     home_.clear();
     explore_.clear();

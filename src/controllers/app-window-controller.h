@@ -7,6 +7,7 @@
 #include "controllers/cover_loader.h"
 #include "controllers/activity_controller.h"
 #include "controllers/feed_controller.h"
+#include "controllers/feed_module_controller.h"
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
 #include "controllers/lyrics_controller.h"
@@ -51,6 +52,7 @@ class AppWindowController
             Album,
             Artist,
             ArtistTopTracks,
+            FeedModule,
             Radio,
             Feed,
             AlbumCredits,
@@ -68,6 +70,8 @@ class AppWindowController
         LibrarySection section{LibrarySection::Tracks};
         std::string title{};
         int linked_track_id{};
+        ModuleLayout module_layout{ModuleLayout::Grid};
+        std::string refresh_seed;
     };
 
     void restore_session();
@@ -90,6 +94,8 @@ class AppWindowController
     void update_nav_flags();
     void forget_playlist(const slint::SharedString &id);
     void toggle_favorite(tidal::fav_kind kind, std::string id);
+    void load_card_songs(MediaCardRef target, bool shuffled, bool queued, std::string cursor,
+                         std::shared_ptr<slint::VectorModel<Song>> songs, std::uint64_t session);
     void notify_favorite_error(const tidal::Error &error);
 
     single_instance::Guard instance_guard_;
@@ -113,6 +119,7 @@ class AppWindowController
     CreditsController credits_;
     LyricsController lyrics_;
     PersonalMixesLoader mixes_;
+    FeedModuleController feed_module_;
     FeedController<HomeView> home_;
     FeedController<ExploreView> explore_;
     FeedController<UploadsView> uploads_;

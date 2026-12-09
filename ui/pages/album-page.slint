@@ -42,6 +42,7 @@ export component AlbumPage inherits PageSurface {
             cover: AlbumView.cover;
             eyebrow: root.type-label;
             eyebrow-badge: AlbumView.future-release-date == "" ? "" : @tr("Out {0}", AlbumView.future-release-date);
+            is-explicit: AlbumView.is-explicit;
             title: AlbumView.version == "" ? AlbumView.title : AlbumView.title + " (" + AlbumView.version + ")";
 
             if AlbumView.artists.length > 0: ArtistLinks {

@@ -1,0 +1,47 @@
+import { Theme } from "../../theme.slint";
+import { LibrarySection } from "../../enums/index.slint";
+import { MediaCardRef } from "../../models/index.slint";
+import { Navigation } from "../../states/index.slint";
+import { GridLayout } from "../primitives/grid-layout.slint";
+import { ModuleRow } from "module-row.slint";
+
+export component HomeShortcuts inherits VerticalLayout {
+    in property <[MediaCardRef]> cards;
+    callback activated(int);
+
+    private property <int> count: root.cards.length + 1;
+    private property <int> columns: GridLayout.compute-columns(
+        root.width, Theme.card-width + 2 * Theme.spacing-md, Theme.spacing-sm, 3);
+
+    spacing: Theme.spacing-sm;
+    alignment: start;
+
+    for row in GridLayout.row-count(root.count, root.columns): HorizontalLayout {
+        spacing: Theme.spacing-sm;
+        alignment: start;
+
+        for column in GridLayout.cols-at-row(root.count, root.columns, row): ModuleRow {
+            private property <int> index: row * root.columns + column - 1;
+
+            private property <MediaCardRef> card: self.index < 0 ? {} : root.cards[self.index];
+
+            item: {
+                kind: self.card.kind,
+                title: self.index < 0 ? @tr("My Tracks") : self.card.title,
+                subtitle: self.card.subtitle,
+                cover: self.card.cover,
+                is-explicit: self.card.is-explicit,
+                card: self.card,
+            };
+            width: (root.width - (root.columns - 1) * Theme.spacing-sm) / root.columns;
+
+            activated => {
+                if self.index < 0 {
+                    Navigation.open-library(LibrarySection.tracks);
+                } else {
+                    root.activated(self.index);
+                }
+            }
+        }
+    }
+}

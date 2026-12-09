@@ -18,7 +18,6 @@ namespace
 {
 
 constexpr int k_artist_cover_size = 480;
-constexpr std::size_t k_top_tracks_cap = 10;
 constexpr std::size_t k_shelf_cap = 25;
 constexpr int k_discography_section_cap = 3;
 constexpr std::size_t k_biography_limit = 1024;
@@ -220,8 +219,8 @@ void ArtistController::load_top_tracks(const std::string &artist_id, std::uint64
             if (generation != generation_)
                 return;
 
-            if (page.tracks.size() > k_top_tracks_cap)
-                page.tracks.resize(k_top_tracks_cap);
+            if (page.tracks.size() > top_tracks_preview_limit)
+                page.tracks.resize(top_tracks_preview_limit);
 
             window_->global<ArtistView>().set_top_tracks(build_songs(std::move(page.tracks)));
         },

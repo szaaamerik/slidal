@@ -1,3 +1,4 @@
+import { FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { MediaKind } from "../../enums/index.slint";
@@ -28,7 +29,7 @@ export component SidePlaylistRow inherits SideClickable {
         height: Theme.control-xl;
         border-radius: Theme.radius-m;
         border-width: 1px;
-        border-color: root.has-focus ? Theme.accent-dim : transparent;
+        border-color: root.focus-visible ? Theme.accent-dim : transparent;
         background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.row-hover ? Theme.hover-bg : transparent));
         animate background { duration: Theme.duration-fast; }
         clip: true;
@@ -40,6 +41,7 @@ export component SidePlaylistRow inherits SideClickable {
             changed has-hover => { root.row-hover = self.has-hover; }
             clicked => { root.activated(); }
             pointer-event(event) => {
+                FocusCues.pointer-event(event);
                 if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
                     root.menu-requested();
                 }
@@ -84,6 +86,7 @@ export component SidePlaylistRow inherits SideClickable {
                         accessible-action-default => { root.menu-requested(); }
 
                         menu-touch := TouchArea {
+                            pointer-event(event) => { FocusCues.pointer-event(event); }
                             mouse-cursor: pointer;
                             clicked => { root.menu-requested(); }
                         }

@@ -1,3 +1,6 @@
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { Icons } from "../../icons.slint";
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
 import { ArtistRef, HomeRowRef } from "../../models/index.slint";
@@ -5,7 +8,7 @@ import { MediaKind } from "../../enums/index.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { MediaInfo } from "../media/media-info.slint";
 import { SongInfo } from "../media/song-info.slint";
-import { TrackContextMenu } from "../song-list/track-context-menu.slint";
+import { TrackContextMenu } from "../context-menus/track-context-menu.slint";
 
 export component ModuleRow inherits Clickable {
     in property <HomeRowRef> item;
@@ -17,35 +20,48 @@ export component ModuleRow inherits Clickable {
 
     private property <length> menu-x;
     private property <length> menu-y;
-    private property <length> menu-width: Theme.menu-width;
+    private property <bool> has-track-menu: root.item.kind == MediaKind.track && root.item.song.track.id > 0;
+
+    private property <bool> has-card-menu: root.item.card.id != "" && MediaMenu.supports(root.item.card.kind);
+
+    function show-menu(x: length, y: length) {
+        if root.has-card-menu {
+            MediaMenu.request(root.item.card, root.absolute-position.x + x, root.absolute-position.y + y);
+        } else if root.has-track-menu {
+            root.menu-x = x;
+            root.menu-y = y;
+            row-menu.show();
+        }
+    }
 
     clicked => { root.activated(); }
 
     pointer-event(event) => {
-        if (root.item.kind == MediaKind.track
-            && event.kind == PointerEventKind.up
-            && event.button == PointerEventButton.right) {
-            root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
-            root.menu-y = root.mouse-y + Theme.spacing-xs;
-            row-menu.show();
+        if event.touch-finger-id != 0 {
+            MediaMenu.touch-enabled = true;
+        }
+        if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+            root.show-menu(root.mouse-x, root.mouse-y);
         }
     }
 
     height: Theme.cover-md + 2 * Theme.spacing-sm;
     border-width: 1px;
-    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-color: root.focus-visible ? Theme.accent-dim : transparent;
     border-radius: Theme.radius-m;
     background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.item.kind == MediaKind.track
+    accessible-label: (root.item.kind == MediaKind.track
         ? root.item.title
+            + (root.item.song.track.is-explicit ? ", " + @tr("Explicit") : "")
             + (root.item.song.track.artists[0].name == ""
                 ? "" : " by " + root.item.song.track.artists[0].name)
         : root.item.subtitle == ""
             ? root.item.title
-            : root.item.title + ", " + root.item.subtitle;
+            : root.item.title + ", " + root.item.subtitle)
+        + (root.item.kind != MediaKind.track && root.item.is-explicit ? ", " + @tr("Explicit") : "");
     accessible-action-default => { root.activated(); }
 
     HorizontalLayout {
@@ -60,6 +76,8 @@ export component ModuleRow inherits Clickable {
             kind: root.item.kind;
             highlighted: root.has-hover;
             track: root.item.song.track;
+            runtime: root.item.song.track.duration > 0
+                ? Format.track-duration(root.item.song.track.duration) : "";
             title-color: root.is-current ? Theme.accent : Theme.text-primary;
             open-artist(artist) => { root.open-artist(artist); }
         }
@@ -72,15 +90,31 @@ export component ModuleRow inherits Clickable {
             title: root.item.title;
             title-color: root.is-current ? Theme.accent : Theme.text-primary;
             subtitle: root.item.subtitle;
+            runtime: root.item.duration > 0
+                ? Format.runtime-duration(root.item.duration) : "";
+            is-explicit: root.item.is-explicit;
         }
 
-        if root.item.kind == MediaKind.track && root.item.song.track.duration > 0 : Text {
-            text: Format.track-duration(root.item.song.track.duration);
-            font-family: Theme.font-mono;
-            font-size: Theme.caption-size;
-            color: Theme.text-tertiary;
-            vertical-alignment: center;
-            accessible-role: none;
+        if root.has-card-menu || root.has-track-menu: IconButton {
+            compact: true;
+            label: @tr("More actions for {0}", root.item.title);
+            icon-commands: Icons.more-horizontal;
+            icon-viewbox: 640;
+            opacity: root.has-hover || root.focus-visible
+                || self.has-hover || self.focus-visible || MediaMenu.is-open-for(root.item.card)
+                || MediaMenu.touch-enabled ? 1 : 0;
+
+            clicked => {
+                root.show-menu(self.absolute-position.x - root.absolute-position.x,
+                               self.absolute-position.y - root.absolute-position.y + self.height);
+            }
+
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                    root.show-menu(self.absolute-position.x - root.absolute-position.x + self.mouse-x,
+                                   self.absolute-position.y - root.absolute-position.y + self.mouse-y);
+                }
+            }
         }
     }
 

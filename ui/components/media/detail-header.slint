@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Badge } from "../primitives/badge.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
 import { CoverArt } from "cover-art.slint";
 
 export component DetailHeader inherits HorizontalLayout {
@@ -10,6 +11,7 @@ export component DetailHeader inherits HorizontalLayout {
     in property <string> eyebrow: "";
     in property <string> eyebrow-badge: "";
     in property <string> title;
+    in property <bool> is-explicit: false;
 
     spacing: Theme.spacing-lg;
 
@@ -49,14 +51,26 @@ export component DetailHeader inherits HorizontalLayout {
             }
         }
 
-        Text {
-            text: root.title;
-            font-size: Theme.title-size;
-            font-weight: Theme.font-weight-bold;
-            color: Theme.text-primary;
-            wrap: word-wrap;
-            max-height: 80px;
-            overflow: elide;
+        HorizontalLayout {
+            spacing: Theme.spacing-xs;
+            alignment: start;
+            cross-axis-alignment: center;
+
+            Text {
+                text: root.title;
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                accessible-role: text;
+                accessible-label: root.title + (root.is-explicit ? ", " + @tr("Explicit") : "");
+                wrap: word-wrap;
+                max-height: 80px;
+                overflow: elide;
+                min-width: 0;
+                horizontal-stretch: 0;
+            }
+
+            if root.is-explicit: ExplicitBadge {}
         }
 
         @children

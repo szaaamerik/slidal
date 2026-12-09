@@ -1,0 +1,118 @@
+import { Theme } from "../theme.slint";
+import { MediaKind, ModuleLayout, PlaybackContext } from "../enums/index.slint";
+import { FeedModuleView, Layout, Library, Navigation, Player } from "../states/index.slint";
+import { ModuleRow } from "../components/feed/module-row.slint";
+import { MediaGrid } from "../components/media/media-grid.slint";
+import { MediaMenu } from "../components/context-menus/media-context-menu.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { ListView } from "../components/primitives/list-view.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+
+export component FeedModulePage inherits PageSurface {
+    private property <bool> has-items: FeedModuleView.rows.length > 0;
+    private property <bool> grid: FeedModuleView.layout == ModuleLayout.grid && FeedModuleView.songs.length == 0;
+    private property <bool> tracks-only: root.has-items && FeedModuleView.songs.length == FeedModuleView.rows.length;
+
+    function play(index: int) {
+        Player.play-context(FeedModuleView.songs, index, {
+            kind: PlaybackContext.feed,
+            id: FeedModuleView.module-id,
+            title: FeedModuleView.title
+        });
+    }
+
+    VerticalLayout {
+        padding-left: Theme.spacing-xl;
+        padding-right: Theme.spacing-xl;
+        padding-top: Theme.spacing-xl;
+        spacing: Theme.spacing-md;
+
+        Text {
+            text: FeedModuleView.title;
+            font-size: Theme.title-size;
+            font-weight: Theme.font-weight-bold;
+            color: Theme.text-primary;
+            overflow: elide;
+        }
+
+        if !root.has-items && FeedModuleView.loading: Rectangle {
+            vertical-stretch: 1;
+        }
+
+        if !root.has-items && !FeedModuleView.loading: LoadState {
+            vertical-stretch: 1;
+            error: FeedModuleView.error;
+            empty-text: @tr("Nothing to show here yet");
+        }
+
+        if root.has-items && root.grid: MediaGrid {
+            vertical-stretch: 1;
+            cards: FeedModuleView.cards;
+            bottom-inset: Layout.page-bottom-inset;
+
+            activated(index) => {
+                let item = FeedModuleView.cards[index];
+                Navigation.open-card(item.kind, item.id);
+            }
+            menu-requested(index, x, y) => { MediaMenu.request(FeedModuleView.cards[index], x, y); }
+        }
+
+        if root.has-items && root.tracks-only: SongListView {
+            vertical-stretch: 1;
+            songs: FeedModuleView.songs;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: Layout.page-bottom-inset;
+
+            play(index) => { root.play(index); }
+            toggle-favorite(index) => {
+                let track = FeedModuleView.songs[index].track;
+                if track.is-video { Library.toggle-video-favorite(track.id); }
+                else { Library.toggle-track-favorite(track.id); }
+            }
+            open-artist(artist) => { Navigation.open-artist(artist.id); }
+            open-album(index) => { Navigation.open-album(FeedModuleView.songs[index].track.album-id); }
+        }
+
+        if root.has-items && !root.grid && !root.tracks-only: ListView {
+            vertical-stretch: 1;
+
+            for entry[i] in FeedModuleView.rows: VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                ModuleRow {
+                    item: entry;
+                    is-current: entry.kind == MediaKind.track && Player.current-track.id == entry.song.track.id;
+                    activated => {
+                        if entry.kind == MediaKind.track { root.play(entry.track-index); }
+                        else { Navigation.open-card(entry.kind, entry.id); }
+                    }
+                    open-artist(artist) => { Navigation.open-artist(artist.id); }
+                    open-album(id) => { Navigation.open-album(id); }
+                }
+
+                Rectangle {
+                    height: i == FeedModuleView.rows.length - 1 ? Layout.page-bottom-inset : 0px;
+                }
+            }
+        }
+
+        if FeedModuleView.error != "": HorizontalLayout {
+            alignment: center;
+            spacing: Theme.spacing-sm;
+
+            if root.has-items: LoadState { error: FeedModuleView.error; }
+
+            ActionButton {
+                label: @tr("Try again");
+                clicked => { FeedModuleView.retry(); }
+            }
+        }
+
+        if FeedModuleView.error != "": Rectangle {
+            height: Layout.page-bottom-inset;
+        }
+    }
+}

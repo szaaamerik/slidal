@@ -1,24 +1,21 @@
+import { Clickable } from "../primitives/clickable.slint";
 import {Theme} from "../../theme.slint";
 
-export component TitleBarButton inherits Rectangle {
+export component TitleBarButton inherits Clickable {
     in property <string> icon-commands;
     in property <color> icon-color: Theme.text-primary;
     in property <color> hover-background: Theme.title-bar-hover;
     in property <string> label;
-    callback clicked;
 
     width: Theme.control-xl;
     height: Theme.control-xl;
-    background: touch.has-hover ? root.hover-background : transparent;
+    background: root.has-hover ? root.hover-background : transparent;
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
 
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
     Path {
         commands: root.icon-commands;
         fill: root.icon-color;

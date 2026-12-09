@@ -1,25 +1,35 @@
 import { Theme } from "../../theme.slint";
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
 import { Icons } from "../../icons.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { Clickable } from "../primitives/clickable.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
 import { CoverArt } from "cover-art.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 
 export component MediaCard inherits Clickable {
     in property <string> title;
+    in property <bool> is-explicit: false;
     in property <string> subtitle: "";
     in property <image> cover;
     in property <MediaKind> kind: MediaKind.none;
     in property <bool> menu-enabled: false;
+    in property <bool> menu-open: false;
+    private property <bool> reveal-menu: root.has-hover || root.focus-visible
+        || root.menu-open || MediaMenu.touch-enabled;
 
     callback activated;
-    callback menu-requested;
+    callback menu-requested(length, length);
 
     clicked => { root.activated(); }
 
     pointer-event(event) => {
+        if event.touch-finger-id != 0 {
+            MediaMenu.touch-enabled = true;
+        }
         if (root.menu-enabled && event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
-            root.menu-requested();
+            root.menu-requested(root.absolute-position.x + root.mouse-x,
+                                root.absolute-position.y + root.mouse-y);
         }
     }
 
@@ -28,13 +38,14 @@ export component MediaCard inherits Clickable {
     preferred-width: Theme.card-width + Theme.spacing-md * 2;
     height: root.card-width + 56px + Theme.spacing-md * 2;
     border-width: 1px;
-    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-color: root.focus-visible ? Theme.accent-dim : transparent;
     border-radius: Theme.radius-m;
     background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.subtitle == "" ? root.title : root.title + ", " + root.subtitle;
+    accessible-label: (root.subtitle == "" ? root.title : root.title + ", " + root.subtitle)
+        + (root.is-explicit ? ", " + @tr("Explicit") : "");
     accessible-action-default => { root.activated(); }
 
     VerticalLayout {
@@ -42,6 +53,7 @@ export component MediaCard inherits Clickable {
         height: 100%;
         padding: Theme.spacing-md;
         spacing: Theme.spacing-sm;
+        alignment: start;
 
         CoverArt {
             width: 100%;
@@ -52,14 +64,50 @@ export component MediaCard inherits Clickable {
             icon-size: Theme.icon-lg;
         }
 
-        Text {
-            text: root.title;
-            font-size: Theme.small-size;
-            font-weight: Theme.font-weight-semibold;
-            color: root.has-hover ? Theme.text-primary : Theme.text-secondary;
-            horizontal-alignment: left;
-            overflow: elide;
-            accessible-role: none;
+        HorizontalLayout {
+            spacing: Theme.spacing-xs;
+            cross-axis-alignment: center;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.spacing-xs;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: root.title;
+                    font-size: Theme.small-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: root.has-hover ? Theme.text-primary : Theme.text-secondary;
+                    horizontal-alignment: left;
+                    overflow: elide;
+                    accessible-role: none;
+                    min-width: 0;
+                    horizontal-stretch: 0;
+                }
+
+                if root.is-explicit: ExplicitBadge {}
+            }
+
+            if root.menu-enabled && root.kind == MediaKind.artist: IconButton {
+                compact: true;
+                label: @tr("More actions for {0}", root.title);
+                icon-commands: Icons.more-horizontal;
+                icon-viewbox: 640;
+                opacity: root.reveal-menu || self.has-hover || self.focus-visible ? 1 : 0;
+
+                clicked => {
+                    root.menu-requested(self.absolute-position.x,
+                                        self.absolute-position.y + self.height);
+                }
+
+                pointer-event(event) => {
+                    if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                        root.menu-requested(self.absolute-position.x + self.mouse-x,
+                                            self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
         }
 
         if root.subtitle != "" : Text {
@@ -72,15 +120,16 @@ export component MediaCard inherits Clickable {
         }
     }
 
-    if root.menu-enabled : Rectangle {
+    if root.menu-enabled && root.kind != MediaKind.artist: Rectangle {
         x: Theme.spacing-md + root.card-width - self.width - Theme.spacing-xs;
         y: Theme.spacing-md + Theme.spacing-xs;
         width: Theme.control-sm;
         height: Theme.control-sm;
         border-radius: self.width / 2;
         background: Theme.app-bg.with-alpha(Theme.opacity-dim);
+        opacity: root.reveal-menu || cover-menu-button.has-hover || cover-menu-button.focus-visible ? 1 : 0;
 
-        IconButton {
+        cover-menu-button := IconButton {
             width: 100%;
             height: 100%;
             compact: true;
@@ -88,7 +137,17 @@ export component MediaCard inherits Clickable {
             label: @tr("More actions for {0}", root.title);
             icon-commands: Icons.more-horizontal;
             icon-viewbox: 640;
-            clicked => { root.menu-requested(); }
+            clicked => {
+                root.menu-requested(self.absolute-position.x,
+                                    self.absolute-position.y + self.height);
+            }
+
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                    root.menu-requested(self.absolute-position.x + self.mouse-x,
+                                        self.absolute-position.y + self.mouse-y);
+                }
+            }
         }
     }
 }

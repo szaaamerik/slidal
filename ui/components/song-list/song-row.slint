@@ -8,8 +8,10 @@ import { ArtistLinks } from "../media/artist-links.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { CoverArt } from "../media/cover-art.slint";
 import { IconButton } from "../primitives/icon-button.slint";
+import { ExplicitBadge } from "../media/explicit-badge.slint";
 import { Badge } from "../primitives/badge.slint";
-import { TrackContextMenu } from "track-context-menu.slint";
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
+import { TrackContextMenu } from "../context-menus/track-context-menu.slint";
 import { LinkText } from "../primitives/link-text.slint";
 
 export component SongRow inherits Clickable {
@@ -49,6 +51,9 @@ export component SongRow inherits Clickable {
     clicked => { root.play(); }
 
     pointer-event(event) => {
+        if event.touch-finger-id != 0 {
+            MediaMenu.touch-enabled = true;
+        }
         if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
             root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
             root.menu-y = root.mouse-y + Theme.spacing-xs;
@@ -59,7 +64,7 @@ export component SongRow inherits Clickable {
     height: SongColumns.row-height;
     border-width: 1px;
     border-radius: Theme.radius-m;
-    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-color: root.focus-visible ? Theme.accent-dim : transparent;
     background: root.has-hover
         ? Theme.hover-bg
         : root.is-current || root.is-linked
@@ -71,6 +76,7 @@ export component SongRow inherits Clickable {
     accessible-label: root.number + ". " + root.title-text
         + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
         + (root.song.track.is-video ? ", video" : "")
+        + (root.song.track.is-explicit ? ", " + @tr("Explicit") : "")
         + ", " + Format.track-duration(root.song.track.duration)
         + (root.show-track-analysis && root.song.track.bpm > 0 ? ", " + @tr("{0} BPM", root.song.track.bpm) : "")
         + (root.show-track-analysis && root.key-label != "" ? ", " + @tr("Key: {0}", root.key-label) : "");
@@ -154,9 +160,7 @@ export component SongRow inherits Clickable {
                 badge-color: Theme.text-tertiary;
             }
 
-            if root.song.track.is-explicit: Badge {
-                text: "E";
-            }
+            if root.song.track.is-explicit: ExplicitBadge {}
 
             if root.song.track.is-dolby-atmos: Badge {
                 icon-commands: Icons.dolby-atmos;

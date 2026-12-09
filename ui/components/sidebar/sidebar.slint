@@ -15,7 +15,7 @@ import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
 import { SidePlaylistRow } from "side-playlist-row.slint";
 import { SideIconButton } from "side-icon-button.slint";
-import { CollectionItemMenu } from "../media/collection-item-menu.slint";
+import { MediaContextMenu, MediaMenu } from "../context-menus/media-context-menu.slint";
 
 export component Sidebar inherits Rectangle {
     callback activate-section(SidebarSection);
@@ -32,6 +32,7 @@ export component Sidebar inherits Rectangle {
         root.menu-target = item;
         root.menu-x = x;
         root.menu-y = y;
+        root.menu-favorite = MediaMenu.is-favorite(root.menu-target.kind, root.menu-target.id);
         collection-menu.show();
     }
 
@@ -45,6 +46,7 @@ export component Sidebar inherits Rectangle {
     private property <bool> collapsed: SidebarState.user-collapsed;
     private property <int> collection-count: Library.folders.length + Library.playlists.length;
     private property <MediaCardRef> menu-target;
+    private property <bool> menu-favorite;
     private property <length> menu-x: 0px;
     private property <length> menu-y: 0px;
 
@@ -249,10 +251,12 @@ export component Sidebar inherits Rectangle {
         }
     }
 
-    collection-menu := CollectionItemMenu {
+    collection-menu := MediaContextMenu {
         x: Math.max(Theme.spacing-sm, root.menu-x);
         y: Math.max(Theme.spacing-sm, Math.min(root.menu-y, root.height - self.height - Theme.spacing-sm));
         target: root.menu-target;
+        favorite: root.menu-favorite;
+        can-move-to-folder: true;
 
         play(id, title, shuffled) => {
             collection-menu.close();

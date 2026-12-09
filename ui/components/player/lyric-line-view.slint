@@ -1,7 +1,8 @@
+import { Clickable } from "../primitives/clickable.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 
-export component LyricLineView inherits Rectangle {
+export component LyricLineView inherits Clickable {
     in property <int> time-ms;
     in property <string> lyric-text;
     in property <bool> is-gap;
@@ -26,14 +27,14 @@ export component LyricLineView inherits Rectangle {
         }
     }
 
-    touch := TouchArea {
-        mouse-cursor: root.is-gap ? MouseCursor.default : MouseCursor.pointer;
-        clicked => {
-            if !root.is-gap {
-                root.activated(root.time-ms);
-            }
-        }
-    }
+    interactive: !root.is-gap;
+    border-radius: Theme.radius-s;
+    accessible-role: button;
+    accessible-label: root.lyric-text;
+    accessible-enabled: root.interactive;
+    accessible-action-default => { if root.interactive { root.clicked(); } }
+
+    clicked => { root.activated(root.time-ms); }
 
     if root.is-gap: Path {
         width: Theme.icon-sm;
@@ -53,7 +54,7 @@ export component LyricLineView inherits Rectangle {
         visible: !root.is-gap;
         text: root.lyric-text;
         font-size: Theme.section-size;
-        color: root.is-active || touch.has-hover ? Theme.text-primary
+        color: root.is-active || root.has-hover || root.focus-visible ? Theme.text-primary
             : root.is-past ? Theme.text-secondary
             : Theme.text-tertiary;
         wrap: word-wrap;

@@ -1,3 +1,4 @@
+import { FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 
@@ -17,6 +18,7 @@ export component SuggestionRow inherits Rectangle {
     accessible-label: root.text;
 
     touch := TouchArea {
+        pointer-event(event) => { FocusCues.pointer-event(event); }
         mouse-cursor: pointer;
         clicked => { root.activated(); }
     }

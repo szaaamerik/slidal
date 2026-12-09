@@ -3,8 +3,10 @@ import { Icons } from "../../icons.slint";
 import { ArtistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { Clickable } from "../primitives/clickable.slint";
+import { LinkText } from "../primitives/link-text.slint";
 import { CoverArt } from "cover-art.slint";
 import { ArtistLinks } from "artist-links.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
 import { Badge } from "../primitives/badge.slint";
 
 export component MediaInfo inherits HorizontalLayout {
@@ -16,6 +18,7 @@ export component MediaInfo inherits HorizontalLayout {
     in property <bool> dim: false;
     in property <string> title;
     in property <string> subtitle: "";
+    in property <string> runtime: "";
     in property <[ArtistRef]> artists;
     in property <bool> is-explicit: false;
     in property <bool> is-dolby-atmos: false;
@@ -117,9 +120,7 @@ export component MediaInfo inherits HorizontalLayout {
                 accessible-label: root.title;
             }
 
-            if root.is-explicit: Badge {
-                horizontal-stretch: 0;
-                text: "E";
+            if root.is-explicit: ExplicitBadge {
                 badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
             }
 
@@ -140,21 +141,48 @@ export component MediaInfo inherits HorizontalLayout {
             }
         }
 
-        if root.artists.length > 0: ArtistLinks {
-            artists: root.artists;
-            font-size: Theme.caption-size;
-            text-color: root.subtitle-color;
-            open-artist(artist) => { root.open-artist(artist); }
-        }
+        if root.artists.length > 0 || root.subtitle != "" || root.runtime != "": HorizontalLayout {
+            alignment: start;
+            cross-axis-alignment: center;
 
-        if root.artists.length == 0 && root.subtitle != "": Text {
-            text: root.subtitle;
-            font-size: Theme.caption-size;
-            color: root.subtitle-color;
-            overflow: elide;
-            vertical-alignment: center;
-            accessible-role: text;
-            accessible-label: root.subtitle;
+            if root.runtime != "" && root.artists.length == 1: LinkText {
+                text: root.artists[0].name;
+                font-size: Theme.caption-size;
+                text-color: root.subtitle-color;
+                horizontal-stretch: 0;
+                clicked => { root.open-artist(root.artists[0]); }
+            }
+
+            if root.artists.length > 1 || (root.runtime == "" && root.artists.length == 1): ArtistLinks {
+                artists: root.artists;
+                font-size: Theme.caption-size;
+                text-color: root.subtitle-color;
+                min-width: 0;
+                horizontal-stretch: 0;
+                open-artist(artist) => { root.open-artist(artist); }
+            }
+
+            if root.artists.length == 0 && root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: Theme.caption-size;
+                color: root.subtitle-color;
+                overflow: elide;
+                min-width: 0;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+                accessible-role: text;
+                accessible-label: root.subtitle;
+            }
+
+            if root.runtime != "": Text {
+                text: (root.artists.length > 0 || root.subtitle != "" ? " · " : "") + root.runtime;
+                font-size: Theme.caption-size;
+                color: Theme.text-tertiary;
+                width: self.preferred-width;
+                vertical-alignment: center;
+                accessible-role: text;
+                accessible-label: root.runtime;
+            }
         }
     }
 }

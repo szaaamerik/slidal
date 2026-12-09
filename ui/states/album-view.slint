@@ -16,6 +16,7 @@ export global AlbumView {
     in-out property <string> future-release-date;
     in-out property <string> copyright;
     in-out property <string> label;
+    in-out property <bool> is-explicit: false;
     in-out property <bool> is-favorite: false;
     in-out property <[Song]> songs;
     in-out property <[DiscographyShelfRef]> shelves;
@@ -27,6 +28,7 @@ export global AlbumView {
         album-id = "";
         share-url = "";
         title = "";
+        is-explicit = false;
         version = "";
         album-type = "";
         artists = [];

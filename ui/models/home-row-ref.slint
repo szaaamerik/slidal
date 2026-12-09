@@ -1,3 +1,4 @@
+import { MediaCardRef } from "media-card-ref.slint";
 import { MediaKind } from "../enums/media-kind.slint";
 import { Song } from "./song.slint";
 
@@ -5,9 +6,11 @@ export struct HomeRowRef {
     kind: MediaKind = MediaKind.none,
     id: string = "",
     title: string = "",
+    is-explicit: bool = false,
     subtitle: string = "",
     cover: image,
     duration: int = 0,
     track-index: int = 0,
     song: Song,
+    card: MediaCardRef,
 }

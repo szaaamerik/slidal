@@ -1,21 +1,41 @@
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
 import { Theme } from "../../theme.slint";
 import { MediaCardRef } from "../../models/index.slint";
 import { MediaCard } from "media-card.slint";
-import { ScrollBar } from "../primitives/scroll-bar.slint";
+import { Icons } from "../../icons.slint";
+import { ViewAllLink } from "../feed/view-all-link.slint";
+import { ShelfHeading } from "shelf-heading.slint";
+import { IconButton } from "../primitives/icon-button.slint";
 
 export component CardShelf inherits Rectangle {
     in property <string> title;
     in property <[MediaCardRef]> items;
+    in property <[MediaCardRef]> seed;
     in property <bool> is-loading: false;
+    in property <string> view-all-id;
     callback activated(int);
+    callback view-all;
 
     private property <length> card-width: Theme.card-width + Theme.spacing-md * 2;
     private property <length> cover-size: Theme.card-width;
     private property <length> row-height: root.card-width + 56px;
-    private property <length> bar-gap: Theme.spacing-md;
-    private property <length> bar-height: 8px;
-    private property <length> bar-pad: 5px;
-    private property <bool> overflows: root.items.length * (root.card-width + Theme.spacing-md) > viewport.width;
+    private property <length> card-stride: root.card-width + Theme.spacing-md;
+    private property <length> scroll-limit: Math.max(0px, cards-view.content-width - cards-view.width);
+    private property <bool> can-scroll: !root.is-loading && root.scroll-limit > 0px;
+
+    changed scroll-limit => { root.scroll-to(cards-view.content-x); }
+
+    function scroll-to(offset: length) {
+        cards-view.content-x = Math.clamp(offset, -root.scroll-limit, 0px);
+    }
+
+    function scroll-page(direction: int) {
+        let visible-cards = Math.floor((cards-view.width + Theme.spacing-md) / root.card-stride);
+        let step = Math.max(1, visible-cards - 1) * root.card-stride;
+        cards-view.scroll-to({ x: -cards-view.content-x - direction * step, y: 0px },
+                             ScrollBehavior.smooth);
+    }
+
     private property <[int]> skeleton-slots: [0, 1, 2, 3, 4];
 
     width: 100%;
@@ -26,21 +46,46 @@ export component CardShelf inherits Rectangle {
         spacing: Theme.spacing-md;
         alignment: start;
 
-        if root.title != "": Text {
-            text: root.title;
-            font-size: Theme.section-size;
-            font-weight: Theme.font-weight-semibold;
-            color: Theme.text-primary;
-            overflow: elide;
-            accessible-role: none;
+        if root.title != "" || root.seed.length > 0 || root.can-scroll: HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            cross-axis-alignment: center;
+
+            ShelfHeading {
+                title: root.title;
+                seed: root.seed;
+            }
+
+            if root.can-scroll: IconButton {
+                compact: true;
+                prominent: true;
+                label: @tr("Previous items");
+                icon-commands: Icons.chevron-left;
+                icon-viewbox: 640;
+                is-disabled: cards-view.content-x >= 0px;
+                opacity: self.is-disabled ? Theme.opacity-disabled : 1;
+                clicked => { root.scroll-page(1); }
+            }
+
+            if root.can-scroll: IconButton {
+                compact: true;
+                prominent: true;
+                label: @tr("Next items");
+                icon-commands: Icons.chevron-right;
+                icon-viewbox: 640;
+                is-disabled: cards-view.content-x <= -root.scroll-limit;
+                opacity: self.is-disabled ? Theme.opacity-disabled : 1;
+                clicked => { root.scroll-page(-1); }
+            }
+
+            if root.can-scroll && root.view-all-id != "": ViewAllLink {
+                module-id: root.view-all-id;
+                clicked => { root.view-all(); }
+            }
         }
 
         viewport := Rectangle {
             width: 100%;
-            height: root.row-height
-                + ((!root.is-loading && root.overflows)
-                ? (root.bar-gap + root.bar-height + root.bar-pad)
-                : 0px);
+            height: root.row-height;
             clip: true;
 
             if root.is-loading: HorizontalLayout {
@@ -85,39 +130,32 @@ export component CardShelf inherits Rectangle {
                 }
             }
 
-            if !root.is-loading: Rectangle {
-                cards-view := Flickable {
-                    x: 0;
-                    y: 0;
-                    width: 100%;
-                    height: root.row-height;
-                    content-width: cards.preferred-width;
-                    content-height: self.height;
+            cards-view := Flickable {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: root.row-height;
+                visible: !root.is-loading;
+                content-width: Math.max(0px, root.items.length * root.card-stride - Theme.spacing-md);
+                content-height: self.height;
 
-                    cards := HorizontalLayout {
-                        spacing: Theme.spacing-md;
-                        alignment: start;
+                HorizontalLayout {
+                    width: cards-view.content-width;
+                    spacing: Theme.spacing-md;
+                    alignment: start;
 
-                        for item[i] in root.items: MediaCard {
-                            title: item.title;
-                            subtitle: item.subtitle;
-                            cover: item.cover;
-                            kind: item.kind;
-                            activated => { root.activated(i); }
-                        }
+                    for item[i] in root.items: MediaCard {
+                        title: item.title;
+                        is-explicit: item.is-explicit;
+                        menu-enabled: item.id != "" && MediaMenu.supports(item.kind);
+                        menu-open: MediaMenu.is-open-for(item);
+                        menu-requested(x, y) => { MediaMenu.request(item, x, y); }
+                        subtitle: item.subtitle;
+                        cover: item.cover;
+                        kind: item.kind;
+                        activated => { root.activated(i); }
+                        changed has-focus => { if self.has-focus { self.ensure-visible(ScrollBehavior.instant); } }
                     }
-                }
-
-                ScrollBar {
-                    horizontal: true;
-                    x: 0;
-                    y: root.row-height + root.bar-gap;
-                    width: viewport.width;
-                    height: root.bar-height;
-                    visible: root.overflows;
-                    content-x <=> cards-view.content-x;
-                    content-width: cards-view.content-width;
-                    viewport-width: cards-view.width;
                 }
             }
         }

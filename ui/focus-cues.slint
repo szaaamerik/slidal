@@ -1,0 +1,36 @@
+export global FocusCues {
+    in-out property <bool> keyboard;
+
+    public function pointer-event(event: PointerEvent) {
+        if event.kind == PointerEventKind.down {
+            self.keyboard = false;
+        }
+    }
+
+    public function key-pressed(event: KeyEvent) {
+        if event.text == Key.Tab || event.text == Key.Backtab || event.text == Key.Return
+            || event.text == " " || event.text == Key.Escape || event.text == Key.LeftArrow
+            || event.text == Key.RightArrow || event.text == Key.UpArrow || event.text == Key.DownArrow {
+            self.keyboard = true;
+        }
+    }
+}
+
+export component ControlFocusScope inherits FocusScope {
+    out property <bool> focus-visible: self.has-focus && FocusCues.keyboard;
+
+    focus-gained(reason) => {
+        if reason == FocusReason.tab-navigation {
+            FocusCues.keyboard = true;
+        } else if reason == FocusReason.pointer-click {
+            FocusCues.keyboard = false;
+        }
+    }
+
+    capture-key-pressed(event) => {
+        FocusCues.key-pressed(event);
+        reject
+    }
+
+    @children
+}

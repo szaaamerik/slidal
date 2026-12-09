@@ -1,3 +1,4 @@
+import { FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 
@@ -65,6 +66,7 @@ export component SearchBar inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: MouseCursor.text;
         pointer-event(event) => {
+            FocusCues.pointer-event(event);
             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
                 root.show-edit-menu(self.mouse-x, self.mouse-y);
             }

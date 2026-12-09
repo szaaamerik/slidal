@@ -20,6 +20,7 @@ struct RecentSearch {
     std::string subtitle;
     std::string cover_url;
     tidal::MediaCardKind kind{tidal::MediaCardKind::track};
+    bool is_explicit{false};
 };
 
 class RecentSearchStore

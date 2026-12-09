@@ -192,6 +192,7 @@ void SearchController::show_recents()
         row.title = slint::SharedString{entry.title};
         row.subtitle = slint::SharedString{entry.subtitle};
         row.kind = entry.id.empty() ? MediaKind::None : to_media_kind(entry.kind);
+        row.is_explicit = entry.is_explicit;
         rows.push_back(std::move(row));
     }
 

@@ -1,0 +1,14 @@
+import { HomeRowRef, MediaCardRef, Song } from "../models/index.slint";
+import { ModuleLayout } from "../enums/index.slint";
+
+export global FeedModuleView {
+    in-out property <string> module-id;
+    in-out property <string> title;
+    in-out property <ModuleLayout> layout;
+    in-out property <[MediaCardRef]> cards;
+    in-out property <[HomeRowRef]> rows;
+    in-out property <[Song]> songs;
+    in-out property <bool> loading;
+    in-out property <string> error;
+    callback retry;
+}

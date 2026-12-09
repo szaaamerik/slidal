@@ -79,6 +79,11 @@ class FeedController
             std::vector<HomeModuleRef> rows;
             std::vector<slint::SharedString> mix_ids;
             rows.reserve(prefix_->row_count() + modules->row_count());
+            std::size_t first_shelf = 0;
+            if (const auto first = modules->row_data(0); first && first->layout == ModuleLayout::Shortcuts) {
+                rows.push_back(*first);
+                first_shelf = 1;
+            }
             for (std::size_t i = 0; i < prefix_->row_count(); ++i) {
                 auto row = prefix_->row_data(i).value();
                 if (row.custom_mixes && row.cards) {
@@ -99,7 +104,7 @@ class FeedController
                 }
                 return true;
             };
-            for (std::size_t i = 0; i < modules->row_count(); ++i) {
+            for (std::size_t i = first_shelf; i < modules->row_count(); ++i) {
                 auto row = modules->row_data(i).value();
                 const bool duplicate = row.layout == ModuleLayout::List
                     ? duplicates_mixes(row.rows)

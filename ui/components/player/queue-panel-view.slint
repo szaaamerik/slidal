@@ -1,3 +1,4 @@
+import { Clickable } from "../primitives/clickable.slint";
 import { Theme } from "../../theme.slint";
 import { ArtistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
@@ -187,16 +188,17 @@ export component QueuePanelView inherits PopupPanel {
                         open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                     }
 
-                    clear-touch := TouchArea {
-                        width: clear-text.preferred-width;
+                    clear-touch := Clickable {
+                        width: clear-text.preferred-width + 2 * Theme.spacing-xs;
                         height: Theme.control-sm;
-                        mouse-cursor: pointer;
+                        border-radius: Theme.radius-s;
                         accessible-role: button;
                         accessible-label: root.clear-armed ? @tr("Confirm clearing the queue") : @tr("Clear queue");
                         accessible-action-default => { root.clear-queue(); }
                         clicked => { root.clear-queue(); }
 
                         clear-text := Text {
+                            width: 100%;
                             height: 100%;
                             text: root.clear-armed ? @tr("Confirm") : @tr("Clear");
                             font-size: Theme.small-size;

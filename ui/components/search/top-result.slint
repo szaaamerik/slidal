@@ -1,12 +1,25 @@
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { Icons } from "../../icons.slint";
 import { Theme } from "../../theme.slint";
 import { MediaCardRef } from "../../models/index.slint";
 import { Clickable } from "../primitives/clickable.slint";
+import { ExplicitBadge } from "../media/explicit-badge.slint";
 import { CoverArt } from "../media/cover-art.slint";
 
 export component TopResult inherits Clickable {
     in property <MediaCardRef> result;
 
     callback activated;
+
+    private property <bool> has-menu: root.result.id != "" && MediaMenu.supports(root.result.kind);
+
+    pointer-event(event) => {
+        if root.has-menu && event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+            MediaMenu.request(root.result, root.absolute-position.x + root.mouse-x,
+                              root.absolute-position.y + root.mouse-y);
+        }
+    }
 
     clicked => { root.activated(); }
 
@@ -16,7 +29,8 @@ export component TopResult inherits Clickable {
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: @tr("Top result: {0}, {1}", root.result.title, root.result.subtitle);
+    accessible-label: @tr("Top result: {0}, {1}", root.result.title, root.result.subtitle)
+        + (root.result.is-explicit ? ", " + @tr("Explicit") : "");
     accessible-action-default => { root.activated(); }
 
     HorizontalLayout {
@@ -46,13 +60,23 @@ export component TopResult inherits Clickable {
                 accessible-role: none;
             }
 
-            Text {
-                text: root.result.title;
-                font-size: Theme.section-size;
-                font-weight: Theme.font-weight-bold;
-                color: Theme.text-primary;
-                overflow: elide;
-                accessible-role: none;
+            HorizontalLayout {
+                spacing: Theme.spacing-xs;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: root.result.title;
+                    font-size: Theme.section-size;
+                    font-weight: Theme.font-weight-bold;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                    accessible-role: none;
+                    min-width: 0;
+                    horizontal-stretch: 0;
+                }
+
+                if root.result.is-explicit: ExplicitBadge {}
             }
 
             Text {
@@ -61,6 +85,26 @@ export component TopResult inherits Clickable {
                 color: Theme.text-secondary;
                 overflow: elide;
                 accessible-role: none;
+            }
+        }
+
+        if root.has-menu: IconButton {
+            width: Theme.control-sm;
+            height: Theme.control-sm;
+            compact: true;
+            label: @tr("More actions for {0}", root.result.title);
+            icon-commands: Icons.more-horizontal;
+            icon-viewbox: 640;
+            clicked => {
+                MediaMenu.request(root.result, self.absolute-position.x,
+                                  self.absolute-position.y + self.height);
+            }
+
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                    MediaMenu.request(root.result, self.absolute-position.x + self.mouse-x,
+                                      self.absolute-position.y + self.mouse-y);
+                }
             }
         }
     }

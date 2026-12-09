@@ -1,3 +1,4 @@
+import { MediaMenu } from "../context-menus/media-context-menu.slint";
 import { ListView } from "../primitives/list-view.slint";
 import { Theme } from "../../theme.slint";
 import { MediaCardRef } from "../../models/index.slint";
@@ -6,8 +7,8 @@ import { MediaCard } from "media-card.slint";
 
 export component MediaGrid inherits Rectangle {
     in property <[MediaCardRef]> cards;
+    in property <int> local-menu-index: -1;
     in property <length> bottom-inset: 0px;
-    in property <bool> menu-enabled: false;
     in property <length> cell-width: Theme.card-width + Theme.spacing-md * 2;
     in property <length> cell-spacing: Theme.spacing-md;
     in property <length> row-spacing: Theme.spacing-md;
@@ -41,16 +42,17 @@ export component MediaGrid inherits Rectangle {
                 for k in GridLayout.cols-at-row(root.cards.length, root.columns, r): MediaCard {
                     width: root.cell-width;
                     title: root.cards[r * root.columns + k].title;
+                    is-explicit: root.cards[r * root.columns + k].is-explicit;
                     subtitle: root.cards[r * root.columns + k].subtitle;
                     cover: root.cards[r * root.columns + k].cover;
                     kind: root.cards[r * root.columns + k].kind;
-                    menu-enabled: root.menu-enabled;
+                    menu-enabled: root.cards[r * root.columns + k].id != ""
+                        && MediaMenu.supports(root.cards[r * root.columns + k].kind);
+                    menu-open: root.local-menu-index == r * root.columns + k
+                        || MediaMenu.is-open-for(root.cards[r * root.columns + k]);
 
                     activated => { root.activated(r * root.columns + k); }
-                    menu-requested => {
-                        root.menu-requested(r * root.columns + k, self.absolute-position.x,
-                                            self.absolute-position.y);
-                    }
+                    menu-requested(x, y) => { root.menu-requested(r * root.columns + k, x, y); }
                 }
             }
         }

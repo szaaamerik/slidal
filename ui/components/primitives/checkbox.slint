@@ -28,9 +28,9 @@ export component Checkbox inherits Clickable {
         y: (parent.height - self.height) / 2;
         width: Theme.control-sm;
         height: Theme.control-sm;
-        border-width: root.has-focus ? 2px : 1px;
+        border-width: root.focus-visible ? 2px : 1px;
         border-radius: Theme.radius-s;
-        border-color: root.has-focus
+        border-color: root.focus-visible
             ? Theme.accent-bright
             : (root.checked
             ? Theme.accent

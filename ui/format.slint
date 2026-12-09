@@ -16,12 +16,12 @@ export global Format {
         let hours: int = Math.floor(seconds / 3600);
         let minutes: int = Math.mod(Math.floor(seconds / 60), 60);
         if (hours > 0) {
-            return "\{hours}h \{minutes}m";
+            return minutes > 0 ? @tr("{0} hr {1} min", hours, minutes) : @tr("{0} hr", hours);
         }
         if (minutes > 0) {
-            return "\{minutes}m";
+            return @tr("{0} min", minutes);
         }
-        return "\{seconds}s";
+        return @tr("{0} sec", seconds);
     }
 
     public pure function contains(text: string, needle: string) -> bool {

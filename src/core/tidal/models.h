@@ -86,7 +86,7 @@ struct Track {
     int bpm{0};
     std::string key;
     std::string key_scale;
-    bool is_explicit{false};
+    std::optional<bool> explicit_rating;
     bool is_dolby_atmos{false};
     std::string isrc;
     bool is_uploaded{false};
@@ -165,6 +165,8 @@ struct MediaCard {
     int artist_id{0};
     MediaCardKind kind{MediaCardKind::album};
     std::string owner_id;
+    bool is_explicit{false};
+    int duration{0};
 };
 
 [[nodiscard]] std::optional<MediaCard> parse_media_card(simdjson::dom::element root);
@@ -244,6 +246,8 @@ struct DynamicModule {
     DynamicLayout layout{DynamicLayout::unknown};
     std::vector<DynamicItem> items;
     std::string items_next_cursor;
+    MediaCard seed;
+    DynamicLayout view_all_layout{DynamicLayout::unknown};
 };
 
 struct DynamicItemsPage {

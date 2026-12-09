@@ -1,0 +1,24 @@
+import { Theme } from "../../theme.slint";
+import { Navigation } from "../../states/index.slint";
+import { LinkText } from "../primitives/link-text.slint";
+
+export component ViewAllLink inherits LinkText {
+    in property <string> module-id;
+
+    private property <bool> restore-focus: root.module-id != ""
+        && Navigation.returned-feed-module == root.module-id;
+
+    text: @tr("View all");
+    height: Theme.control-sm;
+    horizontal-stretch: 0;
+
+    function restore() {
+        if root.restore-focus {
+            root.ensure-visible(ScrollBehavior.instant);
+            root.focus();
+        }
+    }
+
+    init => { root.restore(); }
+    changed restore-focus => { root.restore(); }
+}

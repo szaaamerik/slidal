@@ -1,4 +1,4 @@
-import { LibrarySection, MediaKind, NavPage, NavTransition } from "../enums/index.slint";
+import { LibrarySection, MediaKind, ModuleLayout, NavPage, NavTransition } from "../enums/index.slint";
 import { Song } from "../models/index.slint";
 
 export global Navigation {
@@ -8,7 +8,9 @@ export global Navigation {
     in-out property <NavTransition> transition: NavTransition.refresh;
     in-out property <bool> armed: true;
     in-out property <int> tick: 0;
+    in-out property <string> returned-feed-module;
     callback open-feed();
+    callback open-feed-module(string, string, ModuleLayout, string);
     callback back();
     callback forward();
     callback open-album(int);

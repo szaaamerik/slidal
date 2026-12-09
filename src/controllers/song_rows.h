@@ -161,7 +161,7 @@ inline Track to_track(const tidal::Track &track)
     row.duration = track.duration;
     row.bpm = track.bpm;
     set_musical_key(row, track);
-    row.is_explicit = track.is_explicit;
+    row.is_explicit = track.explicit_rating.value_or(false);
     row.is_dolby_atmos = track.is_dolby_atmos;
     row.is_video = track.is_video;
     row.track_number = track.track_number;

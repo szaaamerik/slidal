@@ -5,6 +5,10 @@ import { Song } from "./song.slint";
 
 export struct HomeModuleRef {
     title: string = "",
+    seed: [MediaCardRef] = [],
+    view-all-id: string,
+    view-all-layout: ModuleLayout = ModuleLayout.grid,
+    refresh-seed: string,
     custom-mixes: bool = false,
     layout: ModuleLayout = ModuleLayout.grid,
     cards: [MediaCardRef] = [],

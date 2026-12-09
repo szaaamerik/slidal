@@ -102,6 +102,7 @@ void RecentSearchStore::load()
         entry.title = tidal::json::str(item, "title");
         entry.subtitle = tidal::json::str(item, "subtitle");
         entry.cover_url = tidal::json::str(item, "cover_url");
+        entry.is_explicit = tidal::json::boolean(item, "explicit");
         if (const auto kind = kind_from_name(tidal::json::str(item, "kind")))
             entry.kind = *kind;
         if (!entry.key.empty())
@@ -125,6 +126,7 @@ void RecentSearchStore::save() const
                     row.kv("subtitle", entry.subtitle);
                     row.kv("cover_url", entry.cover_url);
                     row.kv("kind", kind_name(entry.kind));
+                    row.kv("explicit", entry.is_explicit);
                 });
             }
         });
@@ -173,6 +175,7 @@ void RecentSearchStore::record_item(const tidal::MediaCard &card)
     entry.subtitle = card.subtitle;
     entry.cover_url = tidal::cover_url(card.cover, 160);
     entry.kind = card.kind;
+    entry.is_explicit = card.is_explicit;
     recents_.insert(recents_.begin(), std::move(entry));
 
     if (recents_.size() > k_recents_cap)

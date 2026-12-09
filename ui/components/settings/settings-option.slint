@@ -16,7 +16,7 @@ export component SettingsOption inherits Clickable {
     height: Theme.control-xl + Theme.spacing-sm;
     border-radius: Theme.radius-m;
     border-width: 1px;
-    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-color: root.focus-visible ? Theme.accent-dim : transparent;
     background: root.selected
         ? Theme.selected-bg
         : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : Theme.page-bg-raised));

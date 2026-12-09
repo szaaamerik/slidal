@@ -57,6 +57,7 @@ add_executable(slidal WIN32
     src/controllers/cover_loader.cpp
     src/controllers/card_rows.cpp
     src/controllers/dynamic_feed_loader.cpp
+    src/controllers/feed_module_controller.cpp
     src/controllers/personal_mixes_loader.cpp
     src/controllers/library_controller.cpp
     src/controllers/library_pages_controller.cpp

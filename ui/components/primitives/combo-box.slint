@@ -1,4 +1,5 @@
 import { Icons } from "../../icons.slint";
+import { ControlFocusScope, FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { ListView } from "list-view.slint";
 import { MenuItem } from "menu-item.slint";
@@ -22,7 +23,7 @@ export component ComboBox inherits Rectangle {
     height: Theme.control-md;
     border-radius: Theme.radius-m;
     border-width: 1px;
-    border-color: trigger.has-focus || options.is-open ? Theme.accent : Theme.border;
+    border-color: trigger.focus-visible || options.is-open ? Theme.accent : Theme.border;
     background: trigger-touch.pressed ? Theme.selected-bg : trigger-touch.has-hover ? Theme.hover-bg : Theme.card-bg;
     opacity: root.enabled ? 1 : Theme.opacity-disabled;
     forward-focus: trigger;
@@ -59,7 +60,7 @@ export component ComboBox inherits Rectangle {
         }
     }
 
-    trigger := FocusScope {
+    trigger := ControlFocusScope {
         enabled: root.can-open;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " "
@@ -71,6 +72,7 @@ export component ComboBox inherits Rectangle {
         }
 
         trigger-touch := TouchArea {
+            pointer-event(event) => { FocusCues.pointer-event(event); }
             enabled: root.can-open;
             mouse-cursor: pointer;
             clicked => { root.open-options(); }
@@ -111,7 +113,7 @@ export component ComboBox inherits Rectangle {
         close-policy: close-on-click-outside;
         forward-focus: options-focus;
 
-        options-focus := FocusScope {
+        options-focus := ControlFocusScope {
             focus-changed-event => {
                 if self.has-focus {
                     option-list.content-y = -Math.min(

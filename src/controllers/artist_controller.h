@@ -21,6 +21,8 @@ namespace slidal
 class ArtistController
 {
   public:
+    static constexpr std::size_t top_tracks_preview_limit = 10;
+
     ArtistController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 

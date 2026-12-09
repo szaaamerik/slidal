@@ -1,0 +1,84 @@
+import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { MediaCardRef } from "../../models/index.slint";
+import { Navigation } from "../../states/index.slint";
+import { LinkText } from "../primitives/link-text.slint";
+import { CoverArt } from "cover-art.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
+
+export component ShelfHeading inherits HorizontalLayout {
+    in property <string> title;
+    in property <[MediaCardRef]> seed;
+
+    horizontal-stretch: 1;
+    min-width: 0;
+    cross-axis-alignment: center;
+
+    if root.seed.length == 0: Text {
+        text: root.title;
+        min-width: 0;
+        font-size: Theme.section-size;
+        font-weight: Theme.font-weight-semibold;
+        color: Theme.text-primary;
+        overflow: elide;
+        accessible-role: none;
+    }
+
+    for seed in root.seed: HorizontalLayout {
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        CoverArt {
+            width: Theme.cover-md;
+            height: Theme.cover-md;
+            kind: seed.kind;
+            cover: seed.cover;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0;
+            alignment: center;
+
+            if root.title != "": Text {
+                text: root.title;
+                font-size: Theme.caption-size;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.spacing-xs;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                if seed.kind == MediaKind.album && seed.id != "": LinkText {
+                    text: seed.title;
+                    font-size: Theme.section-size;
+                    font-weight: Theme.font-weight-semibold;
+                    text-color: Theme.text-primary;
+                    hover-color: Theme.accent-bright;
+                    horizontal-stretch: 0;
+                    accessible-label: seed.title
+                        + (seed.is-explicit ? ", " + @tr("Explicit") : "");
+                    clicked => { Navigation.open-card(seed.kind, seed.id); }
+                }
+
+                if seed.kind != MediaKind.album || seed.id == "": Text {
+                    text: seed.title;
+                    font-size: Theme.section-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-primary;
+                    min-width: 0;
+                    horizontal-stretch: 0;
+                    overflow: elide;
+                    accessible-role: text;
+                    accessible-label: seed.title
+                        + (seed.is-explicit ? ", " + @tr("Explicit") : "");
+                }
+
+                if seed.is-explicit: ExplicitBadge {}
+            }
+        }
+    }
+}

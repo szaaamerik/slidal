@@ -133,6 +133,7 @@ export component SearchPopup inherits PopupPanel {
                         subtitle: recent.subtitle;
                         cover: recent.cover;
                         kind: recent.kind;
+                        is-explicit: recent.is-explicit;
                         removable: true;
                         is-active: SearchView.active-index == index;
                         changed is-active => { if self.is-active { self.ensure-visible(ScrollBehavior.instant); } }
@@ -159,6 +160,7 @@ export component SearchPopup inherits PopupPanel {
 
             for hit[index] in SearchView.hits : HitRow {
                 title: hit.title;
+                is-explicit: hit.is-explicit;
                 subtitle: hit.subtitle;
                 cover: hit.cover;
                 kind: hit.kind;

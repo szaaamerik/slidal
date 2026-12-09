@@ -1,3 +1,6 @@
+import { MediaContextMenu, MediaMenu } from "components/context-menus/media-context-menu.slint";
+import { MediaCardRef } from "models/index.slint";
+export { MediaMenu } from "components/context-menus/media-context-menu.slint";
 import { EqualizerPopup } from "components/equalizer/equalizer-popup.slint";
 import { AudioOutputDialog } from "components/overlays/audio-output-dialog.slint";
 export { AudioOutputView, AudioOutputRow } from "states/audio-output-view.slint";
@@ -49,6 +52,7 @@ import { ActivityView } from "states/activity-view.slint";
 import { RadioPage } from "pages/radio-page.slint";
 import { CreditsPage } from "pages/credits-page.slint";
 import { CreditsView, CreditPerson, CreditRole, CreditSection } from "states/credits-view.slint";
+import { FeedModulePage } from "pages/feed-module-page.slint";
 import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
 import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
@@ -85,6 +89,7 @@ import {
     AlbumView,
     ArtistView,
     ArtistTopTracksView,
+    FeedModuleView,
     RadioView,
     Navigation,
     SearchView,
@@ -135,6 +140,7 @@ export {
     AlbumView,
     ArtistView,
     ArtistTopTracksView,
+    FeedModuleView,
     RadioView,
     Navigation,
     NavPage,
@@ -237,6 +243,48 @@ export component AppWindow inherits Window {
     callback move-playlist-to-folder(string, string);
     callback remove-playlist-from-folder(string, string);
     callback delete-folder(string);
+    private property <MediaCardRef> media-menu-target;
+    private property <bool> media-menu-open: shelf-media-menu.is-open;
+
+    changed media-menu-open => {
+        MediaMenu.open-card-id = root.media-menu-open ? root.media-menu-target.id : "";
+        MediaMenu.open-card-kind = root.media-menu-target.kind;
+    }
+    private property <bool> menu-favorite;
+    private property <length> media-menu-x;
+    private property <length> media-menu-y;
+    private property <NavPage> media-menu-page: Navigation.page;
+    private property <MusicTab> media-menu-tab: MusicView.tab;
+
+    changed media-menu-page => { shelf-media-menu.close(); }
+    changed media-menu-tab => { shelf-media-menu.close(); }
+
+    public function show-media-menu(target: MediaCardRef, x: length, y: length) {
+        root.media-menu-target = target;
+        root.media-menu-x = x;
+        root.media-menu-y = y;
+        root.menu-favorite = MediaMenu.is-favorite(root.media-menu-target.kind, root.media-menu-target.id);
+        shelf-media-menu.show();
+    }
+
+    shelf-media-menu := MediaContextMenu {
+        x: Math.max(0px, Math.min(root.media-menu-x, root.width - self.width));
+        y: Math.max(0px, Math.min(root.media-menu-y, root.height - self.height));
+        target: root.media-menu-target;
+        favorite: root.menu-favorite;
+        target-valid: root.media-menu-target.id != "";
+        play(id, title, shuffled) => { root.play-playlist-card(id, title, shuffled); }
+        queue(id, title) => { root.queue-playlist-card(id, title); }
+        edit-playlist(id) => {
+            self.close();
+            root.edit-playlist-card(id);
+        }
+        delete-folder(id) => {
+            self.close();
+            root.delete-folder(id);
+        }
+    }
+
     callback play-playlist-card(string, string, bool);
     callback queue-playlist-card(string, string);
     callback edit-playlist-card(string);
@@ -444,6 +492,7 @@ export component AppWindow inherits Window {
                     }
 
                     ActivityPage { page: NavPage.feed; }
+                    FeedModulePage { page: NavPage.feed-module; }
 
                     radio-page := RadioPage {
                         page: NavPage.radio;
@@ -538,7 +587,7 @@ export component AppWindow inherits Window {
                         show-create-playlist: true;
                         show-create-folder: true;
                         show-join: true;
-                        card-menu-enabled: true;
+                        can-move-card-to-folder: true;
 
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
                         sort-requested(field) => { LibraryPlaylistsView.sort-requested(field); }
@@ -585,7 +634,7 @@ export component AppWindow inherits Window {
                         sort-ascending: LibraryFolderView.sort-ascending;
                         sort-disabled: LibraryFolderView.loading;
                         show-create-playlist: true;
-                        card-menu-enabled: true;
+                        can-move-card-to-folder: true;
                         in-folder: true;
                         page-folder-id: LibraryFolderView.folder-id;
 
