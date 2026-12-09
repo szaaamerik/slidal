@@ -63,6 +63,26 @@ LRESULT CALLBACK resize_corner_subclass(HWND hwnd, UINT message, WPARAM wparam, 
         RemoveWindowSubclass(hwnd, resize_corner_subclass, subclass_id);
     return DefSubclassProc(hwnd, message, wparam, lparam);
 }
+
+LRESULT CALLBACK mouse_navigation_subclass(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
+                                           UINT_PTR subclass_id, DWORD_PTR ref_data)
+{
+    if (message == WM_XBUTTONDOWN || message == WM_XBUTTONUP || message == WM_XBUTTONDBLCLK) {
+        // Side-button presses navigate; the messages are swallowed so the UI never
+        // sees them as pointer events. A double press arrives as DOWN, UP, DBLCLK,
+        // UP, so acting on DOWN and DBLCLK gives one step per physical press.
+        if (message != WM_XBUTTONUP) {
+            if (auto navigate = reinterpret_cast<std::function<void(bool)> *>(ref_data))
+                (*navigate)(HIWORD(wparam) == XBUTTON2);
+        }
+        return 0;
+    }
+    if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, mouse_navigation_subclass, subclass_id);
+        delete reinterpret_cast<std::function<void(bool)> *>(ref_data);
+    }
+    return DefSubclassProc(hwnd, message, wparam, lparam);
+}
 #endif
 
 std::optional<int> parse_track_id(const std::string &id)
@@ -238,6 +258,31 @@ void AppWindowController::apply_window_chrome()
 #endif
 }
 
+void AppWindowController::install_mouse_navigation()
+{
+#ifdef _WIN32
+    dispatch_to_ui(
+        [this] {
+            const HWND hwnd = window_->window().win32_hwnd();
+            if (!hwnd)
+                return;
+            auto navigate = std::make_unique<std::function<void(bool)>>([this](bool forward) {
+                dispatch_to_ui([this, forward] {
+                    auto &nav = window_->global<Navigation>();
+                    if (forward)
+                        nav.invoke_forward();
+                    else
+                        nav.invoke_back();
+                });
+            });
+            // The subclass owns the lambda and deletes it when the window is destroyed.
+            SetWindowSubclass(hwnd, mouse_navigation_subclass, 0,
+                              reinterpret_cast<DWORD_PTR>(navigate.get()));
+            navigate.release();
+        });
+#endif
+}
+
 void AppWindowController::activate_window()
 {
     window_->show();
@@ -313,6 +358,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       settings_(settings_store_, player_, client_, window_)
 {
     apply_window_chrome();
+    install_mouse_navigation();
     restore_window_geometry();
     window_->on_minimize_requested([this] {
         auto &window = window_->window();

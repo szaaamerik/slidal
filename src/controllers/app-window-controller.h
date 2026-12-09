@@ -71,6 +71,8 @@ class AppWindowController
 
     void restore_session();
     void apply_window_chrome();
+    // Windows only: mouse back/forward side buttons navigate the page history.
+    void install_mouse_navigation();
     void activate_window();
     void restore_window_geometry();
     void save_window_geometry();
