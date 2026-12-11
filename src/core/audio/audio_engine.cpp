@@ -942,9 +942,15 @@ void AudioEngine::execute(Command command, const std::function<void(Error)> &on_
         return;
     }
     case Command::Kind::play: {
-        std::lock_guard lock(command_mutex_);
         const bool can_play = !direct_output_enabled() || !direct_strict_.load() || use_processing_ || direct_track_bits_;
-        if (play_requested_.load() && can_play && decoder_ && !failed_)
+        if (!play_requested_.load() || !can_play || !decoder_ || failed_)
+            return;
+
+        if (finished_posted_ && decode_done_)
+            execute(Command{Command::Kind::seek, nullptr, false, 0}, on_error);
+
+        std::lock_guard lock(command_mutex_);
+        if (play_requested_.load())
             state_.store(State::playing, std::memory_order_relaxed);
         return;
     }
