@@ -71,6 +71,8 @@ class AudioEngine
               std::uint64_t position_ms = 0, bool use_processing = false);
     void load_next(std::unique_ptr<AudioDecoder> decoder, float gain_db = 0.0f);
     void abandon_next();
+    bool cancel_uncommitted_next();
+    void acknowledge_advance();
     void play();
     void pause();
     void stop();
@@ -177,7 +179,11 @@ class AudioEngine
     void prepare_loop(std::stop_token stop);
     void begin_splice();
     void complete_splice();
+    void finish_cancelled_splice();
     void detach_splice();
+    void discard_next();
+    void reset_next();
+    void clear_splice();
     void drain_retired();
 
     Dispatcher dispatch_;
@@ -255,6 +261,10 @@ class AudioEngine
     std::vector<std::unique_ptr<AudioDecoder>> retired_;
 
     std::atomic<bool> splicing_{false};
+    enum class SpliceState { pending, committed, cancelled };
+    std::atomic<SpliceState> splice_state_{SpliceState::pending};
+    bool advance_committed_{false};
+    std::optional<std::uint64_t> cancelled_splice_flush_;
     static constexpr auto no_boundary = std::uint64_t(-1);
     std::uint64_t pending_boundary_{0};
     std::atomic<std::uint64_t> splice_boundary_frame_{no_boundary};

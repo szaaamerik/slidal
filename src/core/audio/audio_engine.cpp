@@ -351,6 +351,7 @@ void AudioEngine::load_next(std::unique_ptr<AudioDecoder> decoder, float gain_db
         return;
     {
         std::lock_guard lock(command_mutex_);
+        advance_committed_ = false;
         next_gain_db_ = gain_db;
         if (pending_next_) {
             pending_next_->cancel();
@@ -519,14 +520,26 @@ void AudioEngine::render(void *buffer, ma_uint32 frame_count, ma_format format)
     std::size_t filled = 0;
     if (state_.load(std::memory_order_relaxed) == State::playing && play_requested_.load() && frame_count > 0) {
         render_sequence_.fetch_add(1);
+        // Snapshot readable frames before checking for a newly published splice.
+        auto read_limit = std::min(frame_count, rb_.available_read());
+        const auto splice_frame = splice_boundary_frame_.load(std::memory_order_acquire);
+        if (splice_frame != no_boundary) {
+            const auto remaining = splice_frame > consumed_before ? splice_frame - consumed_before : 0;
+            if (read_limit > remaining) {
+                auto expected = SpliceState::pending;
+                if (!splice_state_.compare_exchange_strong(expected, SpliceState::committed) &&
+                    expected == SpliceState::cancelled)
+                    read_limit = static_cast<ma_uint32>(remaining);
+            }
+        }
         if (format == ma_format_f32) {
-            filled = rb_.read(output, frame_count);
+            filled = rb_.read(output, read_limit);
         } else {
             std::array<std::int32_t, 512> samples;
             auto *destination = static_cast<std::byte *>(buffer);
             const auto frame_bytes = ma_get_bytes_per_frame(format, 2);
-            while (filled < frame_count) {
-                const auto count = rb_.read(samples.data(), std::min<std::size_t>(frame_count - filled, 256));
+            while (filled < read_limit) {
+                const auto count = rb_.read(samples.data(), std::min<std::size_t>(read_limit - filled, 256));
                 if (!count)
                     break;
                 if (direct_armed_.load() && volume_.load() != 0.0f)
@@ -539,8 +552,8 @@ void AudioEngine::render(void *buffer, ma_uint32 frame_count, ma_format format)
         const auto elapsed_ns = [output_rate](std::uint64_t frames) {
             return frames * std::uint64_t{1'000'000'000} / output_rate;
         };
-        const auto splice_frame = splice_boundary_frame_.load(std::memory_order_acquire);
-        if (splice_frame != no_boundary && splice_frame <= consumed_before + filled) {
+        if (splice_frame != no_boundary && splice_state_.load() == SpliceState::committed &&
+            splice_frame < consumed_before + filled) {
             auto expected = no_boundary;
             splice_boundary_ns_.compare_exchange_strong(expected, rendered_ns() +
                 elapsed_ns(splice_frame > consumed_before ? splice_frame - consumed_before : 0));
@@ -665,7 +678,8 @@ bool AudioEngine::decode_ready() const
     if (!decoder_ || rb_.observed_generation() != rb_.generation())
         return false;
     if (splicing_.load(std::memory_order_relaxed))
-        return state_.load(std::memory_order_relaxed) == State::playing;
+        return splice_state_.load() != SpliceState::cancelled &&
+            state_.load(std::memory_order_relaxed) == State::playing;
     if (decode_done_)
         return false;
     if (prebuffering_)
@@ -700,11 +714,12 @@ void AudioEngine::decode_chunk()
         !configure_converter(active_rate, active_channels)) {
         {
             std::lock_guard lock(command_mutex_);
+            if (splice_state_.load() == SpliceState::cancelled)
+                return;
             if (splicing_.load(std::memory_order_relaxed)) {
                 next_decoder_.reset();
                 next_ready_ = false;
-                splicing_ = false;
-                pending_boundary_ = 0;
+                clear_splice();
             }
         }
         flush_ring();
@@ -732,15 +747,18 @@ void AudioEngine::decode_chunk()
     const std::uint64_t read = direct_track_bits_
         ? active->read_s32(integer_scratch_.data(), k_chunk)
         : active->read_f32(input_scratch_.data(), k_chunk);
+    if (splicing_.load(std::memory_order_relaxed) && splice_state_.load() == SpliceState::cancelled)
+        return;
     if (read == 0) {
         const bool stream_failed = active->failed();
         {
             std::lock_guard lock(command_mutex_);
+            if (splice_state_.load() == SpliceState::cancelled)
+                return;
             if (splicing_.load(std::memory_order_relaxed)) {
                 next_decoder_.reset();
                 next_ready_ = false;
-                splicing_ = false;
-                pending_boundary_ = 0;
+                clear_splice();
             }
         }
         if (stream_failed) {
@@ -786,7 +804,7 @@ void AudioEngine::execute(Command command, const std::function<void(Error)> &on_
 {
     switch (command.kind) {
     case Command::Kind::load: {
-        abandon_next();
+        reset_next();
         use_processing_ = command.use_processing;
         gain_linear_.store(std::pow(10.0f, command.gain_db / 20.0f), std::memory_order_relaxed);
         pending_gain_swap_.store(false, std::memory_order_relaxed);
@@ -935,7 +953,7 @@ void AudioEngine::execute(Command command, const std::function<void(Error)> &on_
             state_.store(State::paused, std::memory_order_relaxed);
         return;
     case Command::Kind::stop: {
-        abandon_next();
+        reset_next();
         {
             std::lock_guard lock(command_mutex_);
             if (decoder_) {
@@ -1043,6 +1061,53 @@ void AudioEngine::execute(Command command, const std::function<void(Error)> &on_
 void AudioEngine::abandon_next()
 {
     std::lock_guard lock(command_mutex_);
+    discard_next();
+    if (splice_state_.load() != SpliceState::cancelled)
+        clear_splice();
+}
+
+void AudioEngine::reset_next()
+{
+    std::lock_guard lock(command_mutex_);
+    discard_next();
+    clear_splice();
+}
+
+void AudioEngine::clear_splice()
+{
+    splicing_ = false;
+    pending_boundary_ = 0;
+    cancelled_splice_flush_.reset();
+    splice_boundary_frame_.store(no_boundary, std::memory_order_release);
+    pending_gain_swap_.store(false, std::memory_order_relaxed);
+    splice_state_ = SpliceState::pending;
+}
+
+bool AudioEngine::cancel_uncommitted_next()
+{
+    std::lock_guard lock(command_mutex_);
+    if (advance_committed_)
+        return false;
+    if (splicing_.load(std::memory_order_relaxed)) {
+        auto expected = SpliceState::pending;
+        if (!splice_state_.compare_exchange_strong(expected, SpliceState::cancelled) &&
+            expected == SpliceState::committed)
+            return false;
+        pending_gain_swap_.store(false, std::memory_order_relaxed);
+    }
+    discard_next();
+    command_cv_.notify_one();
+    return true;
+}
+
+void AudioEngine::acknowledge_advance()
+{
+    std::lock_guard lock(command_mutex_);
+    advance_committed_ = false;
+}
+
+void AudioEngine::discard_next()
+{
     if (pending_next_) {
         pending_next_->cancel();
         retired_.push_back(std::move(pending_next_));
@@ -1053,9 +1118,8 @@ void AudioEngine::abandon_next()
         retired_.push_back(std::move(next_decoder_));
     }
     next_ready_ = false;
-    splicing_ = false;
-    pending_boundary_ = 0;
-    splice_boundary_frame_.store(no_boundary, std::memory_order_release);
+    if (preparing_)
+        preparing_->cancel();
     ++prepare_generation_;
     prepare_cv_.notify_one();
 }
@@ -1083,10 +1147,7 @@ void AudioEngine::detach_splice()
         next = std::move(next_decoder_);
         next_raw = next.get();
         next_ready_ = false;
-        splicing_ = false;
-        pending_boundary_ = 0;
-        splice_boundary_frame_.store(no_boundary, std::memory_order_release);
-        pending_gain_swap_.store(false, std::memory_order_relaxed);
+        clear_splice();
         rate = decoder_rate_;
         if (decoder_)
             decoder_channels = decoder_->channels();
@@ -1125,13 +1186,32 @@ void AudioEngine::begin_splice()
         pending_boundary_ = rb_.available_read() + consumed_.load(std::memory_order_relaxed);
     } while ((render_sequence & 1) || render_sequence != render_sequence_.load());
 
+    splice_state_ = SpliceState::pending;
     splice_boundary_ns_.store(no_boundary, std::memory_order_relaxed);
-    splice_boundary_frame_.store(pending_boundary_, std::memory_order_release);
-    splicing_ = true;
     pending_gain_boundary_.store(pending_boundary_, std::memory_order_relaxed);
     pending_gain_linear_.store(std::pow(10.0f, next_gain_db_ / 20.0f),
                                std::memory_order_relaxed);
     pending_gain_swap_.store(true, std::memory_order_relaxed);
+    splice_boundary_frame_.store(pending_boundary_, std::memory_order_release);
+    splicing_ = true;
+}
+
+void AudioEngine::finish_cancelled_splice()
+{
+    if (splice_state_.load() != SpliceState::cancelled)
+        return;
+    std::lock_guard lock(command_mutex_);
+    if (consumed_.load(std::memory_order_relaxed) < pending_boundary_ && rb_.available_read() != 0)
+        return;
+
+    if (!cancelled_splice_flush_) {
+        flush_ring();
+        cancelled_splice_flush_ = rb_.generation();
+    }
+    if (rb_.observed_generation() < *cancelled_splice_flush_)
+        return;
+
+    clear_splice();
 }
 
 void AudioEngine::complete_splice()
@@ -1148,6 +1228,7 @@ void AudioEngine::complete_splice()
         splice_boundary_frame_.store(no_boundary, std::memory_order_release);
 
         decoder_ = std::move(next_decoder_);
+        advance_committed_ = true;
         next_ready_ = false;
         splicing_ = false;
         gain_linear_.store(std::pow(10.0f, next_gain_db_ / 20.0f), std::memory_order_relaxed);
@@ -1215,6 +1296,7 @@ void AudioEngine::advance_after_drain(const std::function<void(Error)> &on_error
             return;
 
         command.decoder = std::move(next_decoder_);
+        advance_committed_ = true;
         command.gain_db = next_gain_db_;
         command.already_open = true;
         next_ready_ = false;
@@ -1264,9 +1346,10 @@ void AudioEngine::run(std::stop_token stop)
         if (has_command)
             execute(std::move(command), on_error);
 
-        decode_chunk();
-        begin_splice();
         complete_splice();
+        decode_chunk();
+        finish_cancelled_splice();
+        begin_splice();
         drain_retired();
 
         bool compatible_next = false;

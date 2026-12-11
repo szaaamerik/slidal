@@ -383,6 +383,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_cycle_repeat(
         [this] {
             repeat_mode_ = next_repeat_mode(repeat_mode_);
+            if (repeat_mode_ == RepeatMode::One)
+                invalidate_prefetch(true);
             window_->global<Player>().set_repeat_mode(repeat_mode_);
         });
     player.on_toggle_mute(
@@ -1093,15 +1095,19 @@ void PlayerController::push_history(const Track &track)
         history_.pop_front();
 }
 
-void PlayerController::invalidate_prefetch()
+void PlayerController::invalidate_prefetch(bool only_uncommitted)
 {
     if (!prefetched_index_ && !prefetch_in_flight_)
         return;
+    if (only_uncommitted && !prefetch_in_flight_ && !engine_.cancel_uncommitted_next())
+        return;
+    ++prefetch_generation_;
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
     prefetched_loudness_ = {};
     pending_quality_label_.clear();
-    engine_.abandon_next();
+    if (!only_uncommitted)
+        engine_.abandon_next();
 }
 
 bool PlayerController::has_current() const
@@ -1117,17 +1123,19 @@ Track PlayerController::current_track() const
 void PlayerController::resolve(int track_id, tidal::StreamingQuality quality,
                                std::uint64_t generation, bool next)
 {
+    const auto prefetch_generation = prefetch_generation_;
     client_.get_raw(
         tidal::routes::playback_info(std::to_string(track_id), tidal::quality_name(quality)),
         tidal::Params{{"audioquality", std::string{tidal::quality_name(quality)}},
                       {"playbackmode", "STREAM"},
                       {"assetpresentation", "FULL"}},
-        [this, generation, track_id, quality, next](std::string body) mutable {
-            if (generation_ == generation)
+        [this, generation, track_id, quality, next, prefetch_generation](std::string body) mutable {
+            if (generation_ == generation && (!next || prefetch_generation_ == prefetch_generation))
                 on_playback_info(std::move(body), track_id, std::move(quality), generation, next);
         },
-        [this, generation, track_id, quality, next](tidal::Error error) mutable {
-            fallback_or_stop(track_id, std::move(quality), generation, next, error);
+        [this, generation, track_id, quality, next, prefetch_generation](tidal::Error error) mutable {
+            if (!next || prefetch_generation_ == prefetch_generation)
+                fallback_or_stop(track_id, std::move(quality), generation, next, error);
         });
 }
 
@@ -1150,6 +1158,7 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     if (next) {
         if (!prefetch_in_flight_)
             return;
+        prefetch_in_flight_ = false;
         prefetched_loudness_ = loudness;
         pending_quality_label_ = label;
         engine_.load_next(std::move(decoder),
@@ -1554,6 +1563,7 @@ void PlayerController::on_finished(std::uint64_t output_ns)
 
 void PlayerController::on_advanced(std::uint64_t output_ns)
 {
+    engine_.acknowledge_advance();
     last_fm_.end(output_ns);
     if (video_active_ || media_stopped_ || !prefetched_index_ || queue_.empty())
         return;
@@ -1661,6 +1671,7 @@ void PlayerController::tick()
         return;
     prefetched_index_ = *next;
     prefetch_in_flight_ = true;
+    ++prefetch_generation_;
     resolve(queue_[*next].id, settings_.get().streaming_quality, generation_, true);
 }
 
