@@ -66,7 +66,7 @@ class PlayerController
     void set_track_favorite(int track_id, bool favorite, bool is_video = false);
     void refresh_favorite();
     void set_position_sink(std::function<void(std::int64_t)> sink);
-    void set_track_sink(std::function<void(int)> sink);
+    void set_track_sink(std::function<void(const Track &)> sink);
     void set_video_page_sink(std::function<void(const std::string &)> sink);
     void apply_quality_change();
     void apply_normalization_change(float target_lufs);
@@ -143,7 +143,7 @@ class PlayerController
     bool muted_{false};
     std::uint64_t generation_{0};
     std::function<void(std::int64_t)> position_sink_;
-    std::function<void(int)> track_sink_;
+    std::function<void(const Track &)> track_sink_;
     std::function<void(const std::string &)> video_page_sink_;
     std::unique_ptr<power::PowerMonitor> power_monitor_;
     std::unique_ptr<audio::DefaultDeviceMonitor> default_device_monitor_;

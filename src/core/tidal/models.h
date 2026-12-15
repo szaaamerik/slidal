@@ -191,6 +191,8 @@ struct SearchResults {
     std::vector<MediaCard> playlists;
     std::vector<MediaCard> videos;
     std::string did_you_mean;
+    std::string id;
+    std::string tracks_next_cursor;
 };
 
 struct MediaCardPage {

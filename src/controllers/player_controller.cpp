@@ -744,7 +744,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     if (notifier.get_audio_output_action())
         notifier.invoke_dismiss();
     if (track_sink_)
-        track_sink_(track.id);
+        track_sink_(track);
 
     auto &player = window_->global<Player>();
     player.set_current_track(track);
@@ -946,7 +946,7 @@ void PlayerController::set_position_sink(std::function<void(std::int64_t)> sink)
     position_sink_ = std::move(sink);
 }
 
-void PlayerController::set_track_sink(std::function<void(int)> sink)
+void PlayerController::set_track_sink(std::function<void(const Track &)> sink)
 {
     track_sink_ = std::move(sink);
 }

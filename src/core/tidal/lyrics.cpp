@@ -1,5 +1,7 @@
 #include "lyrics.h"
 
+#include "models.h"
+
 #include <algorithm>
 
 namespace slidal::tidal
@@ -99,6 +101,17 @@ std::vector<LyricLine> parse_lrc(std::string_view lrc_text)
     std::sort(lines.begin(), lines.end(),
               [](const LyricLine &a, const LyricLine &b) { return a.time_ms < b.time_ms; });
     return lines;
+}
+
+bool matches_stereo_lyrics_track(const Track &source, const Track &candidate)
+{
+    return candidate.id > 0 && candidate.id != source.id && !candidate.is_dolby_atmos &&
+           !candidate.is_video && source.duration > 0 && source.explicit_rating.has_value() &&
+           source.title == candidate.title && source.version == candidate.version &&
+           source.duration == candidate.duration && source.explicit_rating == candidate.explicit_rating &&
+           !source.artists.empty() && std::ranges::is_permutation(
+               source.artists, candidate.artists,
+               [](const TrackArtist &a, const TrackArtist &b) { return a.id > 0 && a.id == b.id; });
 }
 
 Lyrics parse_lyrics_response(simdjson::dom::element root)

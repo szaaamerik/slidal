@@ -351,9 +351,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             return slint::CloseRequestResponse::HideWindow;
         });
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
-    player_.set_track_sink([this](int track_id) {
+    player_.set_track_sink([this](const Track &track) {
         window_->global<AlbumView>().set_linked_track_id(0);
-        lyrics_.on_track_changed(track_id);
+        lyrics_.on_track_changed(track);
     });
     player_.set_video_page_sink(
         [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });

@@ -1123,6 +1123,7 @@ std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
 
     const IncludedMap included = build_included_map(root);
     SearchResults result;
+    result.id = json::str(*resource, "id");
 
     if (const auto attributes = json::field(*resource, "attributes"))
         result.did_you_mean = json::str(*attributes, "didYouMean");
@@ -1150,6 +1151,10 @@ std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
         }
         return cards;
     };
+
+    if (const auto tracks = json::field(*relationships, "tracks"))
+        if (const auto links = json::field(*tracks, "links"))
+            result.tracks_next_cursor = cursor_from_links(*links);
 
     if (const auto entries = references("tracks")) {
         for (auto reference : *entries) {

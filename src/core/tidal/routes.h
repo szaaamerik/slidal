@@ -239,6 +239,12 @@ inline Route search_results()
     return {openapi_base, "searchResults", jsonapi_accept, true};
 }
 
+inline Route search_result_tracks(std::string_view id)
+{
+    return {openapi_base, "searchResults/" + std::string{id} + "/relationships/tracks",
+            jsonapi_accept, true};
+}
+
 inline Route dynamic_pages()
 {
     return {openapi_base, "dynamicPages", jsonapi_accept, true};
