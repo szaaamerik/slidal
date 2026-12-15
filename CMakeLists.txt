@@ -30,6 +30,8 @@ include(third_party/CMakeLists.txt)
 add_executable(slidal WIN32
     src/main.cpp
     src/controllers/app-window-controller.cpp
+    src/controllers/connect_controller.cpp
+    src/core/connect/receiver.cpp
     src/core/tidal/auth.cpp
     src/core/last_fm/auth.cpp
     src/core/last_fm/playback_reporter.cpp
@@ -67,6 +69,14 @@ add_executable(slidal WIN32
     src/controllers/equalizer_controller.cpp
     src/controllers/audio_output_controller.cpp
     src/controllers/player_controller.cpp
+    src/controllers/player/audio_playback.cpp
+    src/controllers/player/connect_mirror.cpp
+    src/controllers/player/connect_queue.cpp
+    src/controllers/player/playback_queue.cpp
+    src/controllers/player/queue_model.cpp
+    src/controllers/player/queue_metadata_loader.cpp
+    src/controllers/player/system_media_controller.cpp
+    src/controllers/player/video_playback.cpp
     src/core/tidal/activity.cpp
     src/controllers/activity_controller.cpp
     src/controllers/radio_controller.cpp
@@ -110,6 +120,11 @@ endif()
 target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party ${CMAKE_CURRENT_SOURCE_DIR}/resources)
 
 target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer ap4 cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
+corrosion_import_crate(MANIFEST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/crates/connect_receiver/Cargo.toml" LOCKED)
+if (WIN32 AND SLIDAL_STATIC_CRT)
+    corrosion_add_target_rustflags(slidal_connect_receiver "-Ctarget-feature=+crt-static")
+endif()
+target_link_libraries(slidal PRIVATE slidal_connect_receiver)
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)

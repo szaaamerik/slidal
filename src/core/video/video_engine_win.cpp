@@ -320,7 +320,7 @@ void VideoEngine::unload()
         MFShutdown();
 }
 
-bool VideoEngine::load(const std::string &url)
+bool VideoEngine::load(const std::string &url, bool autoplay)
 {
     unload();
     impl_->failed = false;
@@ -394,6 +394,7 @@ bool VideoEngine::load(const std::string &url)
 
     const std::wstring wide_url(url.begin(), url.end());
     const BSTR source = SysAllocString(wide_url.c_str());
+    impl_->engine->SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
     hr = impl_->engine->SetSource(source);
     SysFreeString(source);
     if (FAILED(hr)) {
@@ -402,8 +403,9 @@ bool VideoEngine::load(const std::string &url)
         return false;
     }
 
-    impl_->engine->Play();
-    impl_->state = State::playing;
+    impl_->state = autoplay ? State::playing : State::paused;
+    if (autoplay)
+        impl_->engine->Play();
     impl_->worker = std::jthread([impl = impl_.get()](std::stop_token stop) {
         impl->run_worker(stop);
     });
@@ -426,10 +428,9 @@ void VideoEngine::pause()
     }
 }
 
-void VideoEngine::seek_ms(std::uint64_t milliseconds)
+bool VideoEngine::seek_ms(std::uint64_t milliseconds)
 {
-    if (impl_->engine)
-        impl_->engine->SetCurrentTime(static_cast<double>(milliseconds) / 1000.0);
+    return impl_->engine && SUCCEEDED(impl_->engine->SetCurrentTime(static_cast<double>(milliseconds) / 1000.0));
 }
 
 void VideoEngine::set_volume(float amplitude)
@@ -448,7 +449,9 @@ std::uint64_t VideoEngine::position_ms() const
 {
     if (!impl_->engine)
         return 0;
-    return static_cast<std::uint64_t>(impl_->engine->GetCurrentTime() * 1000.0);
+    const double position = impl_->engine->GetCurrentTime();
+    return std::isfinite(position) && position >= 0
+        ? static_cast<std::uint64_t>(position * 1000.0) : 0;
 }
 
 std::uint64_t VideoEngine::duration_ms() const
@@ -456,7 +459,7 @@ std::uint64_t VideoEngine::duration_ms() const
     if (!impl_->engine)
         return 0;
     const double duration = impl_->engine->GetDuration();
-    if (duration < 0 || std::isnan(duration))
+    if (duration < 0 || !std::isfinite(duration))
         return 0;
     return static_cast<std::uint64_t>(duration * 1000.0);
 }

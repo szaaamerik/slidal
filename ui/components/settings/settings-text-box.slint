@@ -1,0 +1,20 @@
+import { Theme } from "../../theme.slint";
+import { InputField } from "../primitives/input-field.slint";
+import { SettingsCard } from "settings-card.slint";
+
+export component SettingsTextBox inherits SettingsCard {
+    in property <string> placeholder;
+    in property <bool> is-disabled: false;
+    in-out property <string> text <=> input.text;
+
+    callback edited();
+
+    input := InputField {
+        max-width: min(Theme.popup-width, root.width / 2 - Theme.spacing-sm);
+        horizontal-stretch: 0;
+        label: root.title;
+        placeholder: root.placeholder;
+        enabled: !root.is-disabled;
+        edited => { root.edited(); }
+    }
+}

@@ -32,7 +32,7 @@ export component FolderEditorDialog inherits DialogShell {
                     }
 
                     name-field := InputField {
-
+                        max-width: root.panel-actual-width - 2 * Theme.spacing-lg;
                         placeholder: @tr("Folder name");
                         text <=> FolderEditor.name;
                         enabled: !FolderEditor.busy;

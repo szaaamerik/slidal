@@ -7,7 +7,9 @@
 
 #include <simdjson.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <utility>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -225,6 +227,15 @@ void SettingsStore::load()
     settings_.bit_perfect = tidal::json::integer(root, "bit_perfect", 0) != 0;
     settings_.bit_perfect_strict = tidal::json::integer(root, "bit_perfect_strict", 0) != 0;
     settings_.audio_output = tidal::json::str(root, "audio_output");
+    const auto connect_enabled = tidal::json::integer(root, "connect_enabled", -1);
+    if (connect_enabled >= 0)
+        settings_.connect.enabled = connect_enabled != 0;
+    settings_.connect.name = tidal::json::str(root, "connect_name");
+    settings_.connect.certificate = tidal::json::str(root, "connect_certificate");
+    settings_.connect.key = tidal::json::str(root, "connect_key");
+    settings_.connect.port = static_cast<int>(std::clamp(tidal::json::integer(root, "connect_port", 0),
+                                                           std::int64_t{0}, std::int64_t{65535}));
+    settings_.connect.addresses = tidal::json::str(root, "connect_addresses");
 
     const auto window_x = tidal::json::integer(root, "window_x", 0);
     const auto window_y = tidal::json::integer(root, "window_y", 0);
@@ -271,6 +282,13 @@ void SettingsStore::save() const
         w.kv("alphanumeric_keys", settings_.alphanumeric_keys);
         w.kv("language", settings_.language);
         w.kv("audio_output", settings_.audio_output);
+        if (settings_.connect.enabled)
+            w.kv("connect_enabled", *settings_.connect.enabled ? 1 : 0);
+        w.kv("connect_name", settings_.connect.name);
+        w.kv("connect_certificate", settings_.connect.certificate);
+        w.kv("connect_key", settings_.connect.key);
+        w.kv("connect_port", settings_.connect.port);
+        w.kv("connect_addresses", settings_.connect.addresses);
         w.kv("bit_perfect", settings_.bit_perfect ? 1 : 0);
         w.kv("bit_perfect_strict", settings_.bit_perfect_strict ? 1 : 0);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
@@ -381,6 +399,12 @@ void SettingsStore::set_bit_perfect(bool enabled, bool strict)
         return;
     settings_.bit_perfect = enabled;
     settings_.bit_perfect_strict = strict;
+    save();
+}
+
+void SettingsStore::set_connect(ConnectSettings settings)
+{
+    settings_.connect = std::move(settings);
     save();
 }
 

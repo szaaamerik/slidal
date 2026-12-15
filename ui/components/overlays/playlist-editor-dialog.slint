@@ -66,7 +66,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                         }
 
                         name-field := InputField {
-
+                            max-width: root.panel-actual-width - Theme.cover-2xl - 3 * Theme.spacing-lg;
                             placeholder: @tr("Playlist name");
                             text <=> PlaylistEditor.name;
                             enabled: !PlaylistEditor.busy;
@@ -90,6 +90,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                         }
 
                         InputField {
+                            max-width: root.panel-actual-width - Theme.cover-2xl - 3 * Theme.spacing-lg;
                             placeholder: @tr("Description (optional)");
                             text <=> PlaylistEditor.description;
                             enabled: !PlaylistEditor.busy;

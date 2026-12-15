@@ -23,16 +23,14 @@ std::string utf8_from_wide(const wchar_t *wide)
     return result;
 }
 
-} // namespace
-
-FilePickResult pick_image_file(void *owner_window)
+FilePickResult pick_file(void *owner_window, const wchar_t *title, bool images)
 {
     const HRESULT initialized =
         CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (initialized == RPC_E_CHANGED_MODE)
-        return {file_pick_status::failed, {}, "The image picker requires a single-threaded COM apartment."};
+        return {file_pick_status::failed, {}, images ? "The image picker requires a single-threaded COM apartment." : ""};
     if (FAILED(initialized))
-        return {file_pick_status::failed, {}, "Could not initialize the image picker."};
+        return {file_pick_status::failed, {}, images ? "Could not initialize the image picker." : ""};
 
     const auto finish = [initialized](FilePickResult result) {
         if (initialized == S_OK || initialized == S_FALSE)
@@ -44,15 +42,17 @@ FilePickResult pick_image_file(void *owner_window)
     const HRESULT created = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
                                              IID_PPV_ARGS(&dialog));
     if (FAILED(created) || !dialog)
-        return finish({file_pick_status::failed, {}, "Could not open the image picker."});
+        return finish({file_pick_status::failed, {}, images ? "Could not open the image picker." : ""});
 
     static const COMDLG_FILTERSPEC filters[] = {
         {L"Images", L"*.png;*.jpg;*.jpeg"},
         {L"All files", L"*.*"},
     };
-    dialog->SetTitle(L"Choose playlist cover");
-    dialog->SetFileTypes(2, filters);
-    dialog->SetFileTypeIndex(1);
+    dialog->SetTitle(title);
+    if (images) {
+        dialog->SetFileTypes(2, filters);
+        dialog->SetFileTypeIndex(1);
+    }
 
     DWORD options = 0;
     dialog->GetOptions(&options);
@@ -65,14 +65,14 @@ FilePickResult pick_image_file(void *owner_window)
     }
     if (FAILED(shown)) {
         dialog->Release();
-        return finish({file_pick_status::failed, {}, "Could not open the image picker."});
+        return finish({file_pick_status::failed, {}, images ? "Could not open the image picker." : ""});
     }
 
     IShellItem *item = nullptr;
     const HRESULT result = dialog->GetResult(&item);
     if (FAILED(result) || !item) {
         dialog->Release();
-        return finish({file_pick_status::failed, {}, "Could not read the selected image."});
+        return finish({file_pick_status::failed, {}, images ? "Could not read the selected image." : "", FilePickError::read});
     }
 
     PWSTR native_path = nullptr;
@@ -86,8 +86,27 @@ FilePickResult pick_image_file(void *owner_window)
     dialog->Release();
 
     if (path.empty())
-        return finish({file_pick_status::failed, {}, "Could not read the selected image."});
+        return finish({file_pick_status::failed, {}, images ? "Could not read the selected image." : "", FilePickError::read});
     return finish({file_pick_status::picked, std::move(path), {}});
+}
+
+} // namespace
+
+FilePickResult pick_image_file(void *owner_window)
+{
+    return pick_file(owner_window, L"Choose playlist cover", true);
+}
+
+FilePickResult pick_receiver_file(void *owner_window, const char *title)
+{
+    const int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, title, -1, nullptr, 0);
+    if (size <= 0)
+        return {file_pick_status::failed, {}, {}};
+
+    std::wstring native_title(static_cast<std::size_t>(size), L'\0');
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, title, -1, native_title.data(), size))
+        return {file_pick_status::failed, {}, {}};
+    return pick_file(owner_window, native_title.c_str(), false);
 }
 
 } // namespace slidal

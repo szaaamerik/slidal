@@ -19,7 +19,10 @@ export component InputField inherits Rectangle {
     private property <length> menu-x;
     private property <length> menu-y;
     callback accepted();
+    callback edited();
 
+    min-width: min(root.max-width, (field-text.text == "" ? 0px : field-text.preferred-width)
+        + 2 * Theme.spacing-sm);
     height: Theme.control-md;
     border-radius: Theme.radius-m;
     border-width: 1px;
@@ -59,11 +62,12 @@ export component InputField inherits Rectangle {
         height: 100%;
         clip: true;
 
-        Text {
+        field-text := Text {
             width: 100%;
             height: 100%;
             vertical-alignment: center;
-            text: root.text == "" && input.preedit-text == "" ? root.placeholder : "";
+            text: root.text == "" ? root.placeholder : root.text;
+            visible: root.text == "" && input.preedit-text == "";
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             accessible-role: none;
@@ -102,6 +106,7 @@ export component InputField inherits Rectangle {
                 }
             }
 
+            edited => { root.edited(); }
             accepted => { root.accepted(); }
         }
     }

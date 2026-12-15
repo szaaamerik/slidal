@@ -264,6 +264,11 @@ inline Route track(std::string_view id)
     return {openapi_base, "tracks/" + std::string{id}, jsonapi_accept, true};
 }
 
+inline Route tracks()
+{
+    return {openapi_base, "tracks", jsonapi_accept, true};
+}
+
 inline Route track_radio(std::string_view id)
 {
     return {openapi_base,

@@ -311,6 +311,7 @@ parse_collaborators(simdjson::dom::element root);
 [[nodiscard]] std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<Track> parse_track(simdjson::dom::element root);
+[[nodiscard]] Track parse_connect_track(simdjson::dom::element envelope);
 
 [[nodiscard]] std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root);
 

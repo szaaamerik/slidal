@@ -4,7 +4,31 @@ export enum LastFmLinkState {
     idle, working, linking, linked, browser-failed, expired, failed, storage-failed, unlink-failed
 }
 
+export enum ReceiverStatus { off, setup-required, sign-in-required, starting, ready, failed }
+
 export global SettingsView {
+    in property <string> receiver-default-name;
+    in-out property <bool> receiver-enabled;
+    in-out property <string> receiver-name;
+    in-out property <string> receiver-certificate;
+    in-out property <string> receiver-key;
+    in property <string> receiver-certificate-label;
+    in property <string> receiver-key-label;
+    in-out property <bool> receiver-fixed-port;
+    in-out property <string> receiver-port;
+    in-out property <[string]> receiver-addresses;
+    callback clear-receiver-addresses();
+    pure callback valid-receiver-addresses(string) -> bool;
+    callback add-receiver-addresses(string) -> bool;
+    callback remove-receiver-address(int);
+    in property <ReceiverStatus> receiver-status: off;
+    in property <int> receiver-bound-port;
+    in property <int> receiver-error-field;
+    in property <string> receiver-error;
+    in property <bool> receiver-active;
+    callback receiver-settings-changed(bool);
+    callback pick-receiver-file(bool);
+
     in property <LastFmLinkState> last-fm-state: working;
     callback link-last-fm();
     callback unlink-last-fm();

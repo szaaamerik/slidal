@@ -12,6 +12,8 @@ export component QueueRow inherits Clickable {
     in property <int> row-index: -1;
     in property <bool> is-history: false;
     in property <bool> dim: false;
+    in property <bool> editable: true;
+    in property <bool> can-activate: true;
 
     private property <length> menu-x;
     private property <length> menu-y;
@@ -30,16 +32,16 @@ export component QueueRow inherits Clickable {
     accessible-role: button;
     accessible-label: root.song.track.title
         + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name);
-    accessible-action-default => { root.activated(); }
+    accessible-action-default => { if root.can-activate { root.activated(); } }
 
     clicked => {
-        if !actions-touch.has-hover {
+        if root.can-activate && !actions-touch.has-hover {
             root.activated();
         }
     }
 
     pointer-event(event) => {
-        if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+        if root.editable && event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
             root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
             root.menu-y = root.mouse-y + Theme.spacing-xs;
             row-menu.show();
@@ -65,7 +67,7 @@ export component QueueRow inherits Clickable {
 
             actions := Rectangle {
                 horizontal-stretch: 0;
-                visible: root.has-hover || root.focus-visible || actions-touch.has-hover || row-more.has-focus || row-remove.has-focus || root.track-menu-open;
+                visible: root.editable && (root.has-hover || root.focus-visible || actions-touch.has-hover || row-more.has-focus || row-remove.has-focus || root.track-menu-open);
 
                 actions-touch := TouchArea {
                     HorizontalLayout {

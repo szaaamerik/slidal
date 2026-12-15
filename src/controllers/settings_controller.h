@@ -11,6 +11,7 @@ namespace slidal
 {
 
 class PlayerController;
+class ConnectController;
 namespace tidal
 {
 class TidalClient;
@@ -23,6 +24,7 @@ class SettingsController
                        slint::ComponentHandle<AppWindow> window);
 
     void open();
+    void bind_receiver(ConnectController &receiver);
     void set_quality(StreamingQuality quality);
     void set_video_quality(VideoQuality quality);
     void set_normalization_mode(NormalizationMode mode);
@@ -42,6 +44,7 @@ class SettingsController
     PlayerController &player_;
     tidal::TidalClient &client_;
     slint::ComponentHandle<AppWindow> window_;
+    slint::Timer receiver_save_timer_;
 };
 
 } // namespace slidal

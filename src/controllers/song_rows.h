@@ -163,6 +163,7 @@ inline Track to_track(const tidal::Track &track)
     set_musical_key(row, track);
     row.is_explicit = track.explicit_rating.value_or(false);
     row.is_dolby_atmos = track.is_dolby_atmos;
+    row.is_uploaded = track.is_uploaded;
     row.is_video = track.is_video;
     row.track_number = track.track_number;
     row.disc_number = track.disc_number;
@@ -174,7 +175,6 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
 {
     Song song;
     song.track = to_track(track);
-    song.track.is_uploaded = track.is_uploaded;
     song.item_id = slint::SharedString{track.item_id};
     song.is_favorite = favorited;
     song.added_at = static_cast<int>(track.added_at);

@@ -4,6 +4,7 @@
 #include "core/audio/equalizer.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -31,7 +32,18 @@ enum class LoudnessMode { off,
                           track,
                           album };
 
+struct ConnectSettings {
+    std::optional<bool> enabled;
+    std::string name;
+    std::string certificate;
+    std::string key;
+    int port{};
+    std::string addresses;
+    bool operator==(const ConnectSettings &) const = default;
+};
+
 struct Settings {
+    ConnectSettings connect;
     tidal::StreamingQuality streaming_quality{tidal::StreamingQuality::hi_res_lossless};
     VideoQualityTier video_quality{VideoQualityTier::best};
     LoudnessMode normalization_mode{LoudnessMode::album};
@@ -69,6 +81,7 @@ class SettingsStore
     void set_normalization_mode(LoudnessMode mode);
     void set_normalization_target(float target);
     void set_equalizer(const audio::EqSettings &equalizer);
+    void set_connect(ConnectSettings settings);
     void set_volume(int volume);
     void set_theme_kind(ThemeId kind);
     void set_sidebar_collapsed(bool collapsed);

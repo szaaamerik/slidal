@@ -3,7 +3,6 @@
 #include "controllers/ui_error.h"
 
 #include "controllers/song_rows.h"
-#include "core/tidal/json.h"
 #include "core/tidal/routes.h"
 
 #include <algorithm>
@@ -21,17 +20,6 @@ namespace slidal
 
 namespace
 {
-
-std::optional<std::string> parse_user_id(simdjson::dom::element root)
-{
-    const auto data = tidal::json::field(root, "data");
-    if (!data)
-        return std::nullopt;
-    const std::string id = tidal::json::str(*data, "id");
-    if (id.empty())
-        return std::nullopt;
-    return id;
-}
 
 std::string collaborator_initials(std::string_view name)
 {
@@ -80,7 +68,7 @@ void LibraryController::set_on_collection_page(
 void LibraryController::refresh()
 {
     const auto generation = ++library_generation_;
-    if (user_id_.empty())
+    if (user_id_.empty() && !user_id_loading_)
         fetch_user_id();
 
     collection_ = {};
@@ -98,13 +86,18 @@ void LibraryController::refresh()
     fetch_library_page(generation, {});
 }
 
+void LibraryController::set_on_user_id_loaded(std::function<void(std::string_view)> listener)
+{
+    on_user_id_loaded_ = std::move(listener);
+}
+
 void LibraryController::fetch_user_id()
 {
+    user_id_loading_ = true;
     client_.get_json<std::string>(
-        tidal::routes::me_user(), {}, parse_user_id,
-        [this, generation = library_generation_](std::string id) {
-            if (generation != library_generation_)
-                return;
+        tidal::routes::me_user(), {}, tidal::parse_user_id,
+        [this](std::string id) {
+            user_id_loading_ = false;
             user_id_ = std::move(id);
             window_->global<Library>().set_user_id(slint::SharedString{user_id_});
             if (!current_owner_id_.empty() && window_->global<Navigation>().get_page() == NavPage::Playlist) {
@@ -112,8 +105,10 @@ void LibraryController::fetch_user_id()
                 view.set_is_owned(current_owner_id_ == user_id_);
                 view.set_is_collaborator(current_collaborator_ids_.count(user_id_) != 0);
             }
+            if (on_user_id_loaded_)
+                on_user_id_loaded_(user_id_);
         },
-        [](tidal::Error) {});
+        [this](const tidal::Error &) { user_id_loading_ = false; });
 }
 
 void LibraryController::fetch_library_page(std::uint64_t generation, std::string cursor)
@@ -579,6 +574,7 @@ void LibraryController::clear()
     playlist_refs_.reset();
     folder_refs_.reset();
     user_id_.clear();
+    user_id_loading_ = false;
     current_owner_id_.clear();
     current_collaborator_ids_.clear();
     *playlist_sort_ = SongSortState{collator_};

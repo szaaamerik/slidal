@@ -1,22 +1,23 @@
 import { Theme } from "../../theme.slint";
 
-export component SettingsControlRow inherits Rectangle {
+export component SettingsCard inherits Rectangle {
     in property <string> title;
     in property <string> description;
     in property <string> icon;
     in property <int> icon-viewbox: 16;
 
-    height: Theme.control-xl + Theme.spacing-sm;
-    border-radius: Theme.radius-m;
-    background: Theme.page-bg-raised;
+    in property <bool> grouped;
+    height: max(Theme.control-xl + Theme.spacing-sm, layout.preferred-height + 2 * Theme.spacing-sm);
+    border-radius: root.grouped ? 0px : Theme.radius-m;
+    background: root.grouped ? Theme.panel-bg : Theme.page-bg-raised;
 
-    HorizontalLayout {
+    layout := HorizontalLayout {
         padding-left: Theme.spacing-md;
         padding-right: Theme.spacing-md;
         spacing: Theme.spacing-md;
         cross-axis-alignment: center;
 
-        Path {
+        if root.icon != "": Path {
             width: Theme.icon-md;
             height: Theme.icon-md;
             viewbox-width: root.icon-viewbox;
@@ -39,7 +40,7 @@ export component SettingsControlRow inherits Rectangle {
                 accessible-role: none;
             }
 
-            Text {
+            if root.description != "": Text {
                 text: root.description;
                 font-size: Theme.small-size;
                 color: Theme.text-tertiary;

@@ -13,6 +13,8 @@ export global UiMessages {
     public function cannot-delete-playlists-inside() -> string { return @tr("This folder still has playlists"); }
     public function collaborator() -> string { return @tr("Collaborator"); }
     public function could-not-add-to-playlist() -> string { return @tr("Couldn't add to playlist"); }
+    public function could-not-change-connect-shuffle() -> string { return @tr("Couldn't change shuffle in TIDAL Connect"); }
+    public function could-not-change-connect-repeat() -> string { return @tr("Couldn't change repeat in TIDAL Connect"); }
     public function could-not-copy-tracks() -> string { return @tr("Couldn't copy tracks"); }
     public function could-not-create-folder() -> string { return @tr("Couldn't create folder"); }
     public function could-not-create-invite() -> string { return @tr("Couldn't create an invite link"); }
@@ -93,6 +95,19 @@ export global UiMessages {
     public function video-protected() -> string { return @tr("This video is protected and can't be played"); }
     public function video-unavailable() -> string { return @tr("This video can't be played right now"); }
     public function webview-runtime-missing(url: string) -> string { return @tr("Install WebView2 from {0}, then try signing in again.", url); }
+
+    public function choose-receiver-certificate() -> string { return @tr("Choose a certificate"); }
+    public function choose-receiver-private-key() -> string { return @tr("Choose a private key"); }
+    public function could-not-open-receiver-file-picker() -> string { return @tr("Couldn't open the file picker"); }
+    public function could-not-read-receiver-file() -> string { return @tr("Couldn't read the selected file"); }
+    public function choose-local-receiver-file() -> string { return @tr("Choose a file stored on this computer"); }
+    public pure function invalid-receiver-address() -> string { return @tr("Enter a valid IP address or subnet in CIDR notation."); }
+    public pure function could-not-start-receiver() -> string { return @tr("Couldn't start the receiver"); }
+    public function invalid-receiver-port() -> string { return @tr("Enter a port number from 1 to 65535."); }
+    public function invalid-receiver-name() -> string { return @tr("Use up to 63 UTF-8 bytes for the device name, with no line breaks."); }
+    public function could-not-check-receiver-settings() -> string { return @tr("Couldn't check the receiver settings."); }
+    public function could-not-use-receiver-certificate() -> string { return @tr("Check that the certificate and matching private key are valid PEM files."); }
+    public function could-not-open-receiver-port() -> string { return @tr("Couldn't open this port. Try a different port or use Automatic."); }
 
     public function consecutive-playback-failures(count: int) -> string {
         return @tr("{n} track in a row failed to play" | "{n} tracks in a row failed to play" % count);

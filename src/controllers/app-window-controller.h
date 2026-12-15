@@ -4,6 +4,7 @@
 
 #include "controllers/album_controller.h"
 #include "controllers/artist_controller.h"
+#include "controllers/connect_controller.h"
 #include "controllers/cover_loader.h"
 #include "controllers/activity_controller.h"
 #include "controllers/feed_controller.h"
@@ -114,6 +115,7 @@ class AppWindowController
     ArtistController artists_;
     SearchController search_;
     PlayerController player_;
+    ConnectController connect_;
     ActivityController activity_;
     RadioController radio_;
     CreditsController credits_;

@@ -1,11 +1,7 @@
-import { Theme } from "../../theme.slint";
+import { SettingsCard } from "settings-card.slint";
 import { ComboBox } from "../primitives/combo-box.slint";
 
-export component SettingsComboBox inherits Rectangle {
-    in property <string> title;
-    in property <string> description;
-    in property <string> icon;
-    in property <int> icon-viewbox: 16;
+export component SettingsComboBox inherits SettingsCard {
     in property <[string]> model;
     in property <string> placeholder: @tr("Select an option");
     in-out property <int> current-index <=> combo-box.current-index;
@@ -14,55 +10,13 @@ export component SettingsComboBox inherits Rectangle {
 
     callback selected(int, string);
 
-    height: Theme.control-xl + Theme.spacing-sm;
-    border-radius: Theme.radius-m;
-    background: Theme.page-bg-raised;
     forward-focus: combo-box;
 
-    HorizontalLayout {
-        padding-left: Theme.spacing-md;
-        padding-right: Theme.spacing-md;
-        spacing: Theme.spacing-md;
-        cross-axis-alignment: center;
-
-        Path {
-            width: Theme.icon-md;
-            height: Theme.icon-md;
-            viewbox-width: root.icon-viewbox;
-            viewbox-height: root.icon-viewbox;
-            commands: root.icon;
-            fill: Theme.text-tertiary;
-            accessible-role: none;
-        }
-
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: Theme.spacing-xs;
-
-            Text {
-                text: root.title;
-                font-size: Theme.body-size;
-                font-weight: Theme.font-weight-medium;
-                color: Theme.text-secondary;
-                overflow: elide;
-                accessible-role: none;
-            }
-
-            Text {
-                text: root.description;
-                font-size: Theme.small-size;
-                color: Theme.text-tertiary;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-
-        combo-box := ComboBox {
-            model: root.model;
-            placeholder: root.placeholder;
-            enabled: !root.is-disabled;
-            label: root.description == "" ? root.title : root.title + ". " + root.description;
-            selected(index, value) => { root.selected(index, value); }
-        }
+    combo-box := ComboBox {
+        model: root.model;
+        placeholder: root.placeholder;
+        enabled: !root.is-disabled;
+        label: root.description == "" ? root.title : root.title + ". " + root.description;
+        selected(index, value) => { root.selected(index, value); }
     }
 }

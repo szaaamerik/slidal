@@ -54,11 +54,11 @@ class VideoEngine
     VideoEngine(const VideoEngine &) = delete;
     VideoEngine &operator=(const VideoEngine &) = delete;
 
-    [[nodiscard]] bool load(const std::string &url);
+    [[nodiscard]] bool load(const std::string &url, bool autoplay = true);
     void unload();
     void play();
     void pause();
-    void seek_ms(std::uint64_t milliseconds);
+    bool seek_ms(std::uint64_t milliseconds);
     void set_volume(float amplitude);
     void set_muted(bool muted);
 

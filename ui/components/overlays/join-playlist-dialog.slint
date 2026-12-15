@@ -24,7 +24,7 @@ export component JoinPlaylistDialogView inherits DialogShell {
                 spacing: Theme.spacing-md;
 
                 code-field := InputField {
-
+                    max-width: root.panel-actual-width - 2 * Theme.spacing-lg;
                     placeholder: @tr("Invite link");
                     text <=> JoinPlaylistDialog.code;
                     enabled: !JoinPlaylistDialog.busy;

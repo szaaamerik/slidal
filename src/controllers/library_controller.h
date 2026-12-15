@@ -32,6 +32,7 @@ class LibraryController
                       slint::ComponentHandle<AppWindow> window);
 
     void refresh();
+    void set_on_user_id_loaded(std::function<void(std::string_view)> listener);
     [[nodiscard]] const tidal::LibrarySnapshot &collection() const { return collection_; }
     void set_on_collection_page(std::function<void(const tidal::LibrarySnapshot &, bool)> listener);
     void clear();
@@ -82,11 +83,13 @@ class LibraryController
     std::shared_ptr<slint::VectorModel<PlaylistRef>> playlist_refs_;
     std::shared_ptr<slint::VectorModel<FolderRef>> folder_refs_;
     std::function<void(const tidal::LibrarySnapshot &, bool)> on_collection_page_;
+    std::function<void(std::string_view)> on_user_id_loaded_;
     std::unordered_map<std::string, CachedItems> items_cache_;
     std::optional<std::int64_t> current_items_modified_at_;
     std::uint64_t cache_clock_{0};
     std::unordered_set<std::string> current_collaborator_ids_;
     std::string user_id_;
+    bool user_id_loading_{};
     std::string current_owner_id_;
     std::uint64_t request_generation_{0};
     std::uint64_t card_songs_generation_{0};

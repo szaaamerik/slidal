@@ -1577,3 +1577,141 @@ msgstr "{0} min"
 
 msgid "{0} sec"
 msgstr "{0} s"
+
+msgid "TIDAL Connect"
+msgstr "TIDAL Connect"
+
+msgid "Enter a valid IP address or subnet in CIDR notation."
+msgstr "Wpisz poprawny adres IP lub podsieć w notacji CIDR."
+
+msgid "Enable receiver"
+msgstr "Włącz odbiornik"
+
+msgid "Choose a certificate and private key"
+msgstr "Wybierz certyfikat i klucz prywatny"
+
+msgid "Sign in to start the receiver"
+msgstr "Zaloguj się, aby uruchomić odbiornik"
+
+msgid "Starting the receiver..."
+msgstr "Uruchamianie odbiornika..."
+
+msgid "Listening on port {}"
+msgstr "Nasłuchiwanie na porcie {}"
+
+msgid "Couldn't start the receiver"
+msgstr "Nie udało się uruchomić odbiornika"
+
+msgid "Off"
+msgstr "Wyłączony"
+
+msgid "Changing these settings ends the current TIDAL Connect session."
+msgstr "Zmiana tych ustawień zakończy bieżącą sesję TIDAL Connect."
+
+msgid "Device name"
+msgstr "Nazwa urządzenia"
+
+msgid "This name appears in TIDAL"
+msgstr "Ta nazwa pojawi się w TIDAL"
+
+msgid "Certificate"
+msgstr "Certyfikat"
+
+msgid "Certificate in PEM format"
+msgstr "Certyfikat w formacie PEM"
+
+msgid "Browse"
+msgstr "Przeglądaj"
+
+msgid "Private key"
+msgstr "Klucz prywatny"
+
+msgid "PEM key for this certificate"
+msgstr "Klucz PEM do tego certyfikatu"
+
+msgid "Advanced network settings"
+msgstr "Zaawansowane ustawienia sieci"
+
+msgid "Set a port and allow extra IP addresses or subnets"
+msgstr "Ustaw port i zezwól na dodatkowe adresy IP lub podsieci"
+
+msgid "Listening port"
+msgstr "Port nasłuchu"
+
+msgid "Use a fixed port if your firewall requires one"
+msgstr "Użyj stałego portu, jeśli wymaga tego zapora sieciowa"
+
+msgid "Automatic"
+msgstr "Automatyczny"
+
+msgid "Fixed"
+msgstr "Stały"
+
+msgid "Fixed port number"
+msgstr "Numer stałego portu"
+
+msgid "Additional allowed addresses"
+msgstr "Dodatkowe dozwolone adresy"
+
+msgid "Enter an IP address or subnet and press Enter to add it"
+msgstr "Wpisz adres IP lub podsieć i naciśnij Enter"
+
+msgid "IPv4, IPv6 or CIDR"
+msgstr "IPv4, IPv6 lub CIDR"
+
+msgid "Reset network settings"
+msgstr "Przywróć ustawienia sieci"
+
+msgid "Switch to an automatic port and clear the address list"
+msgstr "Włącz automatyczny wybór portu i wyczyść listę adresów"
+
+msgid "Reset"
+msgstr "Przywróć"
+
+msgid "Loading the TIDAL Connect queue..."
+msgstr "Wczytywanie kolejki TIDAL Connect..."
+
+msgid "Couldn't load the TIDAL Connect queue"
+msgstr "Nie udało się wczytać kolejki TIDAL Connect"
+
+msgid "No upcoming tracks"
+msgstr "Brak następnych utworów"
+
+msgid "Remove {}"
+msgstr "Usuń {}"
+
+msgid "Couldn't change shuffle in TIDAL Connect"
+msgstr "Nie udało się zmienić odtwarzania losowego w TIDAL Connect"
+
+msgid "Couldn't change repeat in TIDAL Connect"
+msgstr "Nie udało się zmienić powtarzania w TIDAL Connect"
+
+msgid "Choose a certificate"
+msgstr "Wybierz certyfikat"
+
+msgid "Choose a private key"
+msgstr "Wybierz klucz prywatny"
+
+msgid "Couldn't open the file picker"
+msgstr "Nie udało się otworzyć okna wyboru pliku"
+
+msgid "Couldn't read the selected file"
+msgstr "Nie udało się odczytać wybranego pliku"
+
+msgid "Choose a file stored on this computer"
+msgstr "Wybierz plik zapisany na tym komputerze"
+
+msgid "Enter a port number from 1 to 65535."
+msgstr "Wpisz numer portu od 1 do 65535."
+
+msgid "Use up to 63 UTF-8 bytes for the device name, with no line breaks."
+msgstr "Nazwa urządzenia może mieć do 63 bajtów w UTF-8 i musi mieścić się w jednym wierszu."
+
+msgid "Couldn't check the receiver settings."
+msgstr "Nie udało się sprawdzić ustawień odbiornika."
+
+msgid "Check that the certificate and matching private key are valid PEM files."
+msgstr "Sprawdź, czy certyfikat i pasujący klucz prywatny są poprawnymi plikami PEM."
+
+msgid "Couldn't open this port. Try a different port or use Automatic."
+msgstr "Nie udało się otworzyć tego portu. Wybierz inny port lub ustaw tryb automatyczny."

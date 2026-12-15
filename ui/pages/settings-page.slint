@@ -37,6 +37,27 @@ import {
 } from "../components/settings/settings-combo-box.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
+import { UiMessages } from "../states/ui-messages.slint";
+import { ReceiverStatus } from "../states/settings-view.slint";
+import { ComboBox } from "../components/primitives/combo-box.slint";
+import { InputField } from "../components/primitives/input-field.slint";
+import { TokenizingTextBox } from "../components/primitives/tokenizing-text-box.slint";
+import { SettingsCard } from "../components/settings/settings-card.slint";
+import { SettingsExpander } from "../components/settings/settings-expander.slint";
+import { SettingsTextBox } from "../components/settings/settings-text-box.slint";
+
+component SettingText inherits Text {
+    vertical-stretch: 0;
+    font-size: Theme.body-size;
+    color: Theme.text-secondary;
+    wrap: word-wrap;
+}
+
+component SettingError inherits SettingText {
+    font-size: Theme.small-size;
+    color: Theme.danger-bright;
+}
+
 export component SettingsSection {
     in property <string> title;
 
@@ -177,6 +198,182 @@ export component SettingsPage inherits PageSurface {
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     overflow: elide;
+                }
+            }
+
+            connect-settings := SettingsSection {
+                title: @tr("TIDAL Connect");
+
+                private property <bool> advanced;
+                private property <bool> busy: SettingsView.receiver-status == ReceiverStatus.starting;
+                private property <bool> has-address-error: SettingsView.receiver-error-field == 3 && SettingsView.receiver-error != "";
+                private property <string> address-error-text: UiMessages.invalid-receiver-address();
+
+                SettingsToggle {
+                    title: @tr("Enable receiver");
+                    description: SettingsView.receiver-status == ReceiverStatus.setup-required ? @tr("Choose a certificate and private key")
+                        : SettingsView.receiver-status == ReceiverStatus.sign-in-required ? @tr("Sign in to start the receiver")
+                        : connect-settings.busy ? @tr("Starting the receiver...")
+                        : SettingsView.receiver-status == ReceiverStatus.ready ? @tr("Listening on port {}", SettingsView.receiver-bound-port)
+                        : SettingsView.receiver-status == ReceiverStatus.failed ? UiMessages.could-not-start-receiver()
+                        : @tr("Off");
+                    icon: Icons.tower-broadcast;
+                    icon-viewbox: 640;
+                    checked: SettingsView.receiver-enabled;
+                    is-disabled: connect-settings.busy;
+                    toggled(enabled) => {
+                        SettingsView.receiver-enabled = enabled;
+                        SettingsView.receiver-settings-changed(false);
+                    }
+                }
+
+                if SettingsView.receiver-active: SettingText {
+                    text: @tr("Changing these settings ends the current TIDAL Connect session.");
+                    font-size: Theme.small-size;
+                }
+
+                if SettingsView.receiver-enabled: VerticalLayout {
+                    spacing: Theme.spacing-sm;
+                    alignment: start;
+
+                    SettingsTextBox {
+                        title: @tr("Device name");
+                        description: @tr("This name appears in TIDAL");
+                        icon: Icons.desktop;
+                        icon-viewbox: 640;
+                        placeholder: SettingsView.receiver-default-name;
+                        text <=> SettingsView.receiver-name;
+                        is-disabled: connect-settings.busy;
+                        edited => { SettingsView.receiver-settings-changed(true); }
+                    }
+
+                    if SettingsView.receiver-error-field == 4 && SettingsView.receiver-error != "": SettingError {
+                        text: SettingsView.receiver-error;
+                    }
+
+                    SettingsButton {
+                        title: @tr("Certificate");
+                        description: SettingsView.receiver-certificate-label == "" ? @tr("Certificate in PEM format")
+                            : SettingsView.receiver-certificate-label;
+                        icon: Icons.lock-closed;
+                        icon-viewbox: 640;
+                        button-label: @tr("Browse");
+                        is-disabled: connect-settings.busy;
+                        chosen => { SettingsView.pick-receiver-file(true); }
+                    }
+
+                    SettingsButton {
+                        title: @tr("Private key");
+                        description: SettingsView.receiver-key-label == "" ? @tr("PEM key for this certificate")
+                            : SettingsView.receiver-key-label;
+                        icon: Icons.lock-closed;
+                        icon-viewbox: 640;
+                        button-label: @tr("Browse");
+                        is-disabled: connect-settings.busy;
+                        chosen => { SettingsView.pick-receiver-file(false); }
+                    }
+
+                    if SettingsView.receiver-error-field == 1 && SettingsView.receiver-error != "": SettingError {
+                        text: SettingsView.receiver-error;
+                    }
+
+                    SettingsExpander {
+                        icon: Icons.sitemap;
+                        title: @tr("Advanced network settings");
+                        description: @tr("Set a port and allow extra IP addresses or subnets");
+                        expanded <=> connect-settings.advanced;
+
+                        SettingsCard {
+                            grouped: true;
+                            title: @tr("Listening port");
+                            description: @tr("Use a fixed port if your firewall requires one");
+                            icon: Icons.ethernet;
+                            icon-viewbox: 640;
+
+                            HorizontalLayout {
+                                horizontal-stretch: 0;
+                                spacing: Theme.spacing-sm;
+
+                                ComboBox {
+                                    label: @tr("Listening port");
+                                    model: [@tr("Automatic"), @tr("Fixed")];
+                                    current-index: SettingsView.receiver-fixed-port ? 1 : 0;
+                                    enabled: !connect-settings.busy;
+                                    selected(index, value) => {
+                                        SettingsView.receiver-fixed-port = index == 1;
+                                        if !SettingsView.receiver-fixed-port || SettingsView.receiver-port != "" {
+                                            SettingsView.receiver-settings-changed(false);
+                                        }
+                                    }
+                                }
+
+                                if SettingsView.receiver-fixed-port: InputField {
+                                    width: Theme.control-xl + Theme.control-md;
+                                    label: @tr("Fixed port number");
+                                    placeholder: "1-65535";
+                                    text <=> SettingsView.receiver-port;
+                                    enabled: !connect-settings.busy;
+                                    edited => { SettingsView.receiver-settings-changed(true); }
+                                }
+                            }
+                        }
+
+                        if SettingsView.receiver-error-field == 2 && SettingsView.receiver-error != "": SettingError {
+                            text: SettingsView.receiver-error;
+                        }
+
+                        SettingsCard {
+                            grouped: true;
+                            title: @tr("Additional allowed addresses");
+                            description: @tr("Enter an IP address or subnet and press Enter to add it");
+                            icon: Icons.link;
+                            icon-viewbox: 640;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                spacing: Theme.spacing-xs;
+
+                                addresses := TokenizingTextBox {
+                                    max-width: min(Theme.popup-width + Theme.control-xl, connect-settings.width / 2 - Theme.spacing-md);
+                                    label: @tr("Additional allowed addresses");
+                                    placeholder: @tr("IPv4, IPv6 or CIDR");
+                                    enabled: !connect-settings.busy;
+                                    tokens: SettingsView.receiver-addresses;
+                                    valid(text) => { SettingsView.valid-receiver-addresses(text) }
+                                    add(text) => { SettingsView.add-receiver-addresses(text) }
+                                    remove(index) => { SettingsView.remove-receiver-address(index); }
+                                }
+
+                                if addresses.invalid || connect-settings.has-address-error: SettingError {
+                                    text: connect-settings.address-error-text;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+
+                        SettingsButton {
+                            grouped: true;
+                            title: @tr("Reset network settings");
+                            description: @tr("Switch to an automatic port and clear the address list");
+                            icon: Icons.rotate-left;
+                            icon-viewbox: 640;
+                            button-label: @tr("Reset");
+                            is-disabled: connect-settings.busy;
+                            chosen => {
+                                SettingsView.receiver-fixed-port = false;
+                                SettingsView.receiver-port = "";
+                                addresses.draft = "";
+                                SettingsView.clear-receiver-addresses();
+                                SettingsView.receiver-settings-changed(false);
+                            }
+                        }
+                    }
+                }
+
+                if SettingsView.receiver-error != "" && (SettingsView.receiver-error-field == 0
+                    || !SettingsView.receiver-enabled
+                    || (!connect-settings.advanced && (SettingsView.receiver-error-field == 2 || SettingsView.receiver-error-field == 3))): SettingError {
+                    text: connect-settings.has-address-error ? connect-settings.address-error-text : SettingsView.receiver-error;
                 }
             }
 

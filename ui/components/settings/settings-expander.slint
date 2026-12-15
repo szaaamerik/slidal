@@ -1,0 +1,93 @@
+import { SettingsCard } from "settings-card.slint";
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Clickable } from "../primitives/clickable.slint";
+
+export component SettingsExpander inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> is-disabled: false;
+    in property <string> description;
+    in property <string> icon;
+    in property <int> icon-viewbox: 640;
+    in-out property <bool> expanded: false;
+
+    private property <float> reveal: root.expanded ? 1 : 0;
+    animate reveal {
+        duration: root.expanded ? Theme.duration-normal : Theme.duration-fast;
+        easing: root.expanded ? ease-out : ease-in;
+    }
+
+    alignment: start;
+    vertical-stretch: 0;
+
+    header := Clickable {
+        height: card.height;
+        interactive: !root.is-disabled;
+        border-top-left-radius: Theme.radius-m;
+        border-top-right-radius: Theme.radius-m;
+        border-bottom-left-radius: root.reveal > 0 ? 0px : Theme.radius-m;
+        border-bottom-right-radius: self.border-bottom-left-radius;
+        border-color: self.focus-visible ? Theme.accent : transparent;
+        opacity: root.is-disabled ? Theme.opacity-disabled : 1;
+        background: self.is-pressed ? Theme.selected-bg
+            : self.has-hover ? Theme.hover-bg : Theme.page-bg-raised;
+
+        accessible-role: button;
+        accessible-label: root.title;
+        accessible-enabled: !root.is-disabled;
+        accessible-expandable: true;
+        accessible-expanded: root.expanded;
+        accessible-action-default => { self.clicked(); }
+        accessible-action-expand => {
+            if !root.is-disabled {
+                root.expanded = true;
+            }
+        }
+        clicked => {
+            if !root.is-disabled {
+                root.expanded = !root.expanded;
+            }
+        }
+
+        card := SettingsCard {
+            width: parent.width;
+            title: root.title;
+            description: root.description;
+            icon: root.icon;
+            icon-viewbox: root.icon-viewbox;
+            background: transparent;
+
+            Path {
+                width: Theme.icon-sm;
+                height: Theme.icon-sm;
+                viewbox-width: 640;
+                viewbox-height: 640;
+                commands: Icons.chevron-right;
+                transform-rotation: 90deg + 180deg * root.reveal;
+                fill: Theme.text-tertiary;
+                accessible-role: none;
+            }
+        }
+    }
+
+    body := Rectangle {
+        visible: root.reveal > 0;
+        clip: true;
+        min-width: self.visible ? content.min-width : 0px;
+        preferred-width: self.visible ? content.preferred-width : 0px;
+        height: content.preferred-height * root.reveal;
+        background: Theme.page-bg;
+        border-bottom-left-radius: Theme.radius-m;
+        border-bottom-right-radius: Theme.radius-m;
+
+        content := VerticalLayout {
+            x: 0px;
+            y: body.height - self.height;
+            width: parent.width;
+            height: self.preferred-height;
+            spacing: 1px;
+            alignment: start;
+            @children
+        }
+    }
+}

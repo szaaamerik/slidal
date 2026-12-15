@@ -140,7 +140,7 @@ VideoEngine::~VideoEngine()
     unload();
 }
 
-bool VideoEngine::load(const std::string &url)
+bool VideoEngine::load(const std::string &url, bool autoplay)
 {
     unload();
 #ifdef SLIDAL_HAVE_GSTREAMER
@@ -180,7 +180,7 @@ bool VideoEngine::load(const std::string &url)
         gst_object_unref(filter);
     }
 
-    impl_->state = State::playing;
+    impl_->state = autoplay ? State::playing : State::paused;
     if (!impl_->update_pipeline_state()) {
         unload();
         return false;
@@ -189,6 +189,7 @@ bool VideoEngine::load(const std::string &url)
     return true;
 #else
     (void)url;
+    (void)autoplay;
     impl_->error = "Video playback requires a Slidal build with GStreamer support";
     return false;
 #endif
@@ -244,15 +245,16 @@ void VideoEngine::pause()
 #endif
 }
 
-void VideoEngine::seek_ms([[maybe_unused]] std::uint64_t milliseconds)
+bool VideoEngine::seek_ms([[maybe_unused]] std::uint64_t milliseconds)
 {
 #ifdef SLIDAL_HAVE_GSTREAMER
     if (impl_->pipeline && milliseconds <= std::numeric_limits<gint64>::max() / GST_MSECOND) {
         constexpr auto flags = static_cast<GstSeekFlags>(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_ACCURATE);
-        gst_element_seek_simple(impl_->pipeline, GST_FORMAT_TIME, flags,
-                                static_cast<gint64>(milliseconds * GST_MSECOND));
+        return gst_element_seek_simple(impl_->pipeline, GST_FORMAT_TIME, flags,
+                                       static_cast<gint64>(milliseconds * GST_MSECOND));
     }
 #endif
+    return false;
 }
 
 void VideoEngine::set_volume([[maybe_unused]] float amplitude)

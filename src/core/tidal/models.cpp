@@ -1,5 +1,6 @@
 #include "models.h"
 #include "routes.h"
+#include "url_policy.h"
 
 #include <ada.h>
 
@@ -973,6 +974,73 @@ std::optional<Track> parse_track(simdjson::dom::element root)
     auto track = Track::from_v2(*resource, included);
     if (track.id <= 0)
         return std::nullopt;
+    return track;
+}
+
+Track parse_connect_track(simdjson::dom::element envelope)
+{
+    const auto bounded_id = [](simdjson::dom::element object, std::string_view key) {
+        std::uint64_t id{};
+        if (object[key].get(id) || id > std::numeric_limits<int>::max())
+            return 0;
+        return static_cast<int>(id);
+    };
+    Track track;
+    track.id = bounded_id(envelope, "id");
+    track.item_id = json::str(envelope, "itemId");
+    std::uint64_t media_type{};
+    track.is_video = !envelope["mediaType"].get(media_type) && media_type == 1;
+    const auto metadata = json::field(envelope, "metadata");
+    if (!metadata)
+        return track;
+
+    track.title = json::str(*metadata, "title");
+    track.album = json::str(*metadata, "albumTitle");
+    track.is_uploaded = json::boolean(*metadata, "isUploaded") || json::str(*metadata, "isrc").starts_with("UPL");
+    std::uint64_t duration{};
+    (void)(*metadata)["duration"].get(duration);
+    track.duration = static_cast<int>(std::min<std::uint64_t>(duration / 1000, std::numeric_limits<int>::max()));
+    if (const auto artists = json::array(*metadata, "artists")) {
+        for (const auto artist : *artists) {
+            std::string_view text;
+            auto name = !artist.get(text) ? std::string{text} : json::str(artist, "name");
+            if (!name.empty())
+                track.artists.push_back({bounded_id(artist, "id"), std::move(name)});
+        }
+    } else if (auto name = json::str(*metadata, "artists"); !name.empty()) {
+        track.artists.push_back({0, std::move(name)});
+    }
+
+    const auto cover = [](auto &search, simdjson::dom::element value, unsigned depth) -> std::string {
+        if (depth == 0)
+            return {};
+        std::string_view candidate;
+        if (!value.get(candidate)) {
+            const auto url = ada::parse<ada::url_aggregator>(candidate);
+            if (url && is_trusted_tidal_url(*url) && url->get_hostname() == "resources.tidal.com" &&
+                url->get_username().empty() && url->get_password().empty() && url->get_port().empty())
+                return std::string{candidate};
+        }
+        if (simdjson::dom::array entries; !value.get(entries)) {
+            for (const auto entry : entries)
+                if (auto found = search(search, entry, depth - 1); !found.empty())
+                    return found;
+        }
+        if (simdjson::dom::object entries; !value.get(entries)) {
+            for (const auto entry : entries)
+                if (auto found = search(search, entry.value, depth - 1); !found.empty())
+                    return found;
+        }
+        return {};
+    };
+    for (const auto key : {"images", "cover"}) {
+        if (const auto value = json::field(*metadata, key)) {
+            if (auto url = cover(cover, *value, 8); !url.empty()) {
+                track.cover.push_back({std::move(url)});
+                break;
+            }
+        }
+    }
     return track;
 }
 

@@ -321,6 +321,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
+      connect_(client_, player_, dispatch_to_ui, settings_store_),
       activity_(client_, covers_, window_),
       radio_(client_, favorites_, covers_, window_),
       credits_(client_, window_),
@@ -631,6 +632,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const tidal::LibrarySnapshot &page, bool reset) {
             library_pages_.collection_page(page, reset);
         });
+    library_.set_on_user_id_loaded([this](std::string_view id) {
+        std::uint64_t account_id{};
+        const auto end = id.data() + id.size();
+        const auto parsed = std::from_chars(id.data(), end, account_id);
+        if (parsed.ec == std::errc{} && parsed.ptr == end)
+            connect_.set_account_id(account_id);
+    });
     auto &library_view = window_->global<Library>();
     library_view.on_toggle_track_favorite([this](int track_id) {
         toggle_favorite(tidal::fav_kind::track, std::to_string(track_id));
@@ -746,6 +754,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     bind_collection_controls(window_->global<LibraryMixesView>(), ViewKind::mixes);
     bind_collection_controls(window_->global<LibraryFolderView>(), ViewKind::folder);
     bind_collection_controls(window_->global<LibraryVideosView>(), ViewKind::videos);
+
+    settings_.bind_receiver(connect_);
 
     window_->global<SettingsView>().on_language_changed([this](int index) {
         if (index == language_index(settings_store_.get().language) || !settings_.set_language(index))
@@ -1326,6 +1336,7 @@ void AppWindowController::forget_playlist(const slint::SharedString &id)
 void AppWindowController::sign_out()
 {
     ++share_link_generation_;
+    connect_.set_account_id(0);
     tokens_.clear();
     favorites_.clear();
     player_.sign_out_reset();

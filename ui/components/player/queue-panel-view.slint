@@ -3,6 +3,7 @@ import { Theme } from "../../theme.slint";
 import { ArtistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { Player } from "../../states/index.slint";
+import { QueueStatus } from "../../states/player.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 import { ListView } from "../primitives/list-view.slint";
@@ -24,9 +25,11 @@ export component QueuePanelView inherits PopupPanel {
     private property <int> now-start: root.history-count > 0 ? root.history-count + 1 : 0;
     private property <int> upcoming-header: root.now-start + (Player.has-track ? 2 : 0);
     private property <int> queue-count: Player.queue.length;
+    private property <bool> show-upcoming: root.queue-count > 0 || !Player.queue-editable;
+    private property <bool> show-queue-status: Player.queue-status != QueueStatus.ready || root.queue-count == 0;
     private property <bool> show-empty: root.queue-count == 0 && !Player.has-track;
     private property <int> row-count: root.upcoming-header
-        + (root.queue-count > 0 ? root.queue-count + 1 : root.show-empty ? 1 : 0);
+        + (root.show-upcoming ? root.queue-count + 1 + (root.show-queue-status ? 1 : 0) : root.show-empty ? 1 : 0);
     private property <length> row-gap: Theme.spacing-xs;
 
     init => {
@@ -77,9 +80,9 @@ export component QueuePanelView inherits PopupPanel {
         for row in root.row-count: Rectangle {
             private property <bool> history-header: root.history-count > 0 && row == 0;
             private property <bool> now-header: Player.has-track && row == root.now-start;
-            private property <bool> queue-header: root.queue-count > 0 && row == root.upcoming-header;
+            private property <bool> queue-header: root.show-upcoming && row == root.upcoming-header;
             private property <bool> history-track: row > 0 && row < root.now-start;
-            private property <bool> queue-track: root.queue-count > 0 && row > root.upcoming-header;
+            private property <bool> queue-track: row > root.upcoming-header && row <= root.upcoming-header + root.queue-count;
             private property <int> source-index: history-track ? row - 1 : row - root.upcoming-header - 1;
 
             height: (history-header || now-header || queue-header ? Theme.control-sm : Theme.control-xl)
@@ -188,7 +191,7 @@ export component QueuePanelView inherits PopupPanel {
                         open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                     }
 
-                    clear-touch := Clickable {
+                    if Player.queue-editable : clear-touch := Clickable {
                         width: clear-text.preferred-width + 2 * Theme.spacing-xs;
                         height: Theme.control-sm;
                         border-radius: Theme.radius-s;
@@ -220,10 +223,23 @@ export component QueuePanelView inherits PopupPanel {
                     vertical-alignment: center;
                 }
 
+                if root.show-upcoming && root.show-queue-status && row == root.row-count - 1: Text {
+                    height: Theme.control-xl;
+                    text: Player.queue-status == QueueStatus.loading ? @tr("Loading the TIDAL Connect queue...")
+                        : Player.queue-status == QueueStatus.failed ? @tr("Couldn't load the TIDAL Connect queue")
+                        : @tr("No upcoming tracks");
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
                 if history-track || queue-track: QueueRow {
                     song: history-track ? Player.history[source-index] : Player.queue[source-index];
                     row-index: source-index;
                     is-history: history-track;
+                    editable: history-track || Player.queue-editable;
+                    can-activate: history-track || Player.queue-can-jump;
                     dim: history-track;
                     activated => {
                         if history-track {

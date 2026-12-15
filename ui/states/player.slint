@@ -1,11 +1,16 @@
 import { PlayContext, Song, Track } from "../models/index.slint";
 import { RepeatMode } from "../enums/index.slint";
 
+export enum QueueStatus { ready, loading, failed }
+
 export global Player {
     in-out property <Track> current-track;
     out property <bool> has-track: current-track.id != 0;
     out property <int> duration: current-track.duration;
     in-out property <[Song]> queue;
+    in property <QueueStatus> queue-status: QueueStatus.ready;
+    in property <bool> queue-editable: true;
+    in property <bool> queue-can-jump: true;
     in-out property <[Song]> history;
     in-out property <PlayContext> queue-context;
     in-out property <int> queue-runtime-seconds: 0;
