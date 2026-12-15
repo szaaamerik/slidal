@@ -12,6 +12,7 @@
     <a href="https://api.reuse.software/info/github.com/szaaamerik/slidal"><img src="https://api.reuse.software/badge/github.com/szaaamerik/slidal" alt="REUSE status"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
+    <a href="https://discord.gg/w5zNrqgqjc"><img src="https://img.shields.io/badge/chat-Discord-5865f2?style=flat&logo=discord&labelColor=white" alt="Chat on Discord"></a>
   </p>
 </div>
 
@@ -75,6 +76,10 @@ Windows and Linux are the only supported platforms today. There's no timeline fo
 ## Building
 
 See [Building Slidal from source](docs/building.md) for Windows and Linux setup.
+
+## Community
+
+Join the [Discord Community](https://discord.gg/w5zNrqgqjc) to ask questions, report bugs, or talk about development.
 
 ## Keyboard Shortcuts
 
