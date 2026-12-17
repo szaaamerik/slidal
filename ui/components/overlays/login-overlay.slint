@@ -8,8 +8,6 @@ export component LoginOverlay inherits Rectangle {
 
     private property <bool> login-active: root.login-busy || root.login-result-visible;
 
-    width: 100%;
-    height: 100%;
     changed login-active => {
         if root.login-active {
             modal.show();

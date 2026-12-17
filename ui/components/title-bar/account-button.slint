@@ -14,8 +14,9 @@ export component AccountButton inherits Clickable {
 
     width: Theme.control-xl;
     height: Theme.control-xl;
-    background: root.has-hover || menu.is-open ? Theme.title-bar-hover : transparent;
-    animate background { duration: Theme.duration-fast; }
+    background: root.animated-background;
+    private property <brush> animated-background: root.has-hover || menu.is-open ? Theme.title-bar-hover : transparent;
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.is-logged-in ? @tr("Account menu") : @tr("Sign in");

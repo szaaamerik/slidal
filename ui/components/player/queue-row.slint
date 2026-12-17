@@ -26,8 +26,9 @@ export component QueueRow inherits Clickable {
 
     height: Theme.control-xl;
     border-radius: Theme.radius-s;
-    background: root.has-hover ? Theme.hover-bg : transparent;
-    animate background { duration: Theme.duration-fast; }
+    background: root.animated-background;
+    private property <brush> animated-background: root.has-hover ? Theme.hover-bg : transparent;
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.song.track.title

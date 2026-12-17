@@ -30,16 +30,16 @@ export component IconButton inherits Clickable {
     width: self.size;
     height: self.size;
     border-radius: root.prominent ? self.height / 2 : root.radius;
-    border-width: 1px;
     border-color: root.focus-visible ? Theme.accent-dim : transparent;
-    background: root.flat
+    background: root.animated-background;
+    private property <brush> animated-background: root.flat
         ? transparent
         : root.prominent
             ? (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : Theme.card-bg))
             : (root.is-active
                 ? Theme.selected-bg
                 : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent)));
-    animate background { duration: Theme.duration-fast; }
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.label;

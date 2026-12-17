@@ -62,15 +62,15 @@ export component SongRow inherits Clickable {
     }
 
     height: SongColumns.row-height;
-    border-width: 1px;
     border-radius: Theme.radius-m;
     border-color: root.focus-visible ? Theme.accent-dim : transparent;
-    background: root.has-hover
+    background: root.animated-background;
+    private property <brush> animated-background: root.has-hover
         ? Theme.hover-bg
         : root.is-current || root.is-linked
         ? Theme.selected-bg-dim
         : (root.alternate ? Theme.row-alt-bg : transparent);
-    animate background { duration: Theme.duration-fast; }
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.number + ". " + root.title-text

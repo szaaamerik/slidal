@@ -37,11 +37,11 @@ export component MediaCard inherits Clickable {
 
     preferred-width: Theme.card-width + Theme.spacing-md * 2;
     height: root.card-width + 56px + Theme.spacing-md * 2;
-    border-width: 1px;
     border-color: root.focus-visible ? Theme.accent-dim : transparent;
     border-radius: Theme.radius-m;
-    background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
-    animate background { duration: Theme.duration-fast; }
+    background: root.animated-background;
+    private property <brush> animated-background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: (root.subtitle == "" ? root.title : root.title + ", " + root.subtitle)

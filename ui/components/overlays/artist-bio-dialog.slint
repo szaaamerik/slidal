@@ -11,7 +11,7 @@ export component ArtistBioDialogView inherits DialogShell {
     dismissed => { ArtistView.bio-dialog-visible = false; }
     callback bio-link(string);
 
-    if root.visible : ScrollArea {
+    if root.presented : ScrollArea {
         min-height: 0px;
         preferred-height: bio-text.preferred-height + Theme.spacing-lg;
         vertical-stretch: 1;

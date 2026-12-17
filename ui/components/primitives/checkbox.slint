@@ -10,7 +10,6 @@ export component Checkbox inherits Clickable {
     callback toggled(bool);
 
     interactive: !root.is-disabled;
-    opacity: root.is-disabled ? Theme.opacity-disabled : 1;
 
     width: Theme.control-md;
     height: Theme.control-md;
@@ -24,6 +23,7 @@ export component Checkbox inherits Clickable {
     accessible-action-default => { root.toggled(!root.checked); }
 
     box := Rectangle {
+        opacity: root.is-disabled ? Theme.opacity-disabled : 1;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: Theme.control-sm;

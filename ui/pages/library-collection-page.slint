@@ -51,7 +51,7 @@ export component LibraryCollectionPage inherits PageSurface {
     private property <MediaCardRef> menu-target;
     private property <bool> menu-favorite;
     private property <string> menu-folder-id;
-    private property <bool> menu-target-valid: root.visible && root.loaded
+    private property <bool> menu-target-valid: root.page-active && root.loaded
         && root.menu-folder-id == root.page-folder-id
         && root.menu-index >= 0 && root.menu-index < root.cards.length
         && root.cards[root.menu-index].id == root.menu-target.id
@@ -76,8 +76,8 @@ export component LibraryCollectionPage inherits PageSurface {
         root.menu-index = index;
         root.menu-target = card;
         root.menu-folder-id = root.page-folder-id;
-        root.menu-x = x - root.absolute-position.x;
-        root.menu-y = y - root.absolute-position.y;
+        root.menu-x = x - root.page-origin.x;
+        root.menu-y = y - root.page-origin.y;
         root.menu-favorite = MediaMenu.is-favorite(root.menu-target.kind, root.menu-target.id);
         card-menu.show();
     }
@@ -272,9 +272,9 @@ export component LibraryCollectionPage inherits PageSurface {
 
     sort-popup := PopupWindow {
         close-policy: PopupClosePolicy.close-on-click-outside;
-        x: sort-button.absolute-position.x - root.absolute-position.x
+        x: sort-button.absolute-position.x - root.page-origin.x
             + sort-button.width - self.width;
-        y: sort-button.absolute-position.y - root.absolute-position.y
+        y: sort-button.absolute-position.y - root.page-origin.y
             + sort-button.height + Theme.spacing-xs;
         width: Theme.menu-width;
         height: sort-menu-layout.preferred-height;

@@ -18,11 +18,6 @@ export component TokenizingTextBox inherits Rectangle {
     min-width: min(root.max-width, chips.preferred-width + root.text-width
         + layout.padding-left + layout.padding-right + layout.spacing);
     height: Theme.control-md;
-    background: Theme.card-bg;
-    border-radius: Theme.radius-m;
-    border-width: 1px;
-    border-color: root.invalid ? Theme.danger-bright : input.has-focus ? Theme.accent : Theme.border;
-    opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
     function commit() {
         if root.enabled && root.draft != "" && root.add(root.draft) {
@@ -30,110 +25,118 @@ export component TokenizingTextBox inherits Rectangle {
         }
     }
 
-    layout := HorizontalLayout {
-        x: 0px;
-        padding-left: root.tokens.length == 0 ? Theme.spacing-sm : Theme.spacing-xs;
-        padding-right: Theme.spacing-sm;
-        spacing: root.tokens.length == 0 ? 0px : Theme.spacing-xs;
-        cross-axis-alignment: center;
+    Rectangle {
+        background: Theme.card-bg;
+        border-radius: Theme.radius-m;
+        border-width: 1px;
+        border-color: root.invalid ? Theme.danger-bright : input.has-focus ? Theme.accent : Theme.border;
+        opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
-        strip := Flickable {
-            property <length> available-width: max(0px, layout.width
-                - layout.padding-left - layout.padding-right - layout.spacing);
+        layout := HorizontalLayout {
+            x: 0px;
+            padding-left: root.tokens.length == 0 ? Theme.spacing-sm : Theme.spacing-xs;
+            padding-right: Theme.spacing-sm;
+            spacing: root.tokens.length == 0 ? 0px : Theme.spacing-xs;
+            cross-axis-alignment: center;
 
-            width: min(chips.preferred-width, max(self.available-width * 0.65,
-                self.available-width - root.text-width));
-            height: Theme.control-sm;
-            content-height: self.height;
-            content-width: chips.preferred-width;
-            changed content-width => { self.content-x = min(0px, self.width - self.content-width); }
+            strip := Flickable {
+                property <length> available-width: max(0px, layout.width
+                    - layout.padding-left - layout.padding-right - layout.spacing);
 
-            chips := HorizontalLayout {
-                spacing: Theme.spacing-xs;
+                width: min(chips.preferred-width, max(self.available-width * 0.65,
+                    self.available-width - root.text-width));
                 height: Theme.control-sm;
-                for token[index] in root.tokens: Rectangle {
-                    background: Theme.selected-bg;
-                    border-radius: Theme.radius-s;
-                    HorizontalLayout {
-                        padding-left: Theme.spacing-sm;
-                        spacing: Theme.spacing-xs;
-                        cross-axis-alignment: center;
-                        Text {
-                            text: token;
-                            font-size: Theme.small-size;
-                            color: Theme.text-primary;
-                        }
-                        Clickable {
-                            width: Theme.control-sm;
-                            height: Theme.control-sm;
-                            interactive: root.enabled;
-                            accessible-role: button;
-                            accessible-label: @tr("Remove {}", token);
-                            accessible-enabled: root.enabled;
-                            accessible-action-default => { self.clicked(); }
-                            border-radius: Theme.radius-s;
-                            background: self.is-pressed ? Theme.selected-bg : self.has-hover ? Theme.hover-bg : transparent;
-                            clicked => { if root.enabled { root.remove(index); input.focus(); } }
-                            Path {
-                                width: Theme.icon-sm;
-                                height: Theme.icon-sm;
-                                viewbox-width: 640;
-                                viewbox-height: 640;
-                                commands: Icons.cancel;
-                                fill: Theme.text-secondary;
+                content-height: self.height;
+                content-width: chips.preferred-width;
+                changed content-width => { self.content-x = min(0px, self.width - self.content-width); }
+
+                chips := HorizontalLayout {
+                    spacing: Theme.spacing-xs;
+                    height: Theme.control-sm;
+                    for token[index] in root.tokens: Rectangle {
+                        background: Theme.selected-bg;
+                        border-radius: Theme.radius-s;
+                        HorizontalLayout {
+                            padding-left: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+                            cross-axis-alignment: center;
+                            Text {
+                                text: token;
+                                font-size: Theme.small-size;
+                                color: Theme.text-primary;
+                            }
+                            Clickable {
+                                width: Theme.control-sm;
+                                height: Theme.control-sm;
+                                interactive: root.enabled;
+                                accessible-role: button;
+                                accessible-label: @tr("Remove {}", token);
+                                accessible-enabled: root.enabled;
+                                accessible-action-default => { self.clicked(); }
+                                border-radius: Theme.radius-s;
+                                background: self.is-pressed ? Theme.selected-bg : self.has-hover ? Theme.hover-bg : transparent;
+                                clicked => { if root.enabled { root.remove(index); input.focus(); } }
+                                Path {
+                                    width: Theme.icon-sm;
+                                    height: Theme.icon-sm;
+                                    viewbox-width: 640;
+                                    viewbox-height: 640;
+                                    commands: Icons.cancel;
+                                    fill: Theme.text-secondary;
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        Rectangle {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            clip: true;
-            field-text := Text {
-                width: 100%;
-                height: 100%;
-                vertical-alignment: center;
-                visible: input.text == "" && input.preedit-text == "";
-                text: root.draft == "" ? root.placeholder : root.draft;
-                font-size: Theme.body-size;
-                color: Theme.text-tertiary;
-                overflow: elide;
-                accessible-role: none;
-            }
-            input := TextInput {
-                property <length> scroll-offset;
-
-                x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll-offset));
-                width: max(parent.width - self.text-cursor-width, self.preferred-width);
-                height: 100%;
-                vertical-alignment: center;
-                enabled: root.enabled;
-                accessible-label: root.label;
-                font-size: Theme.body-size;
-                color: Theme.text-primary;
-                selection-background-color: Theme.selected-bg;
-                selection-foreground-color: Theme.text-primary;
-                cursor-position-changed(position) => {
-                    if position.x + self.x < 0px {
-                        self.scroll-offset = -position.x;
-                    } else if position.x + self.x > parent.width - self.text-cursor-width {
-                        self.scroll-offset = parent.width - position.x - self.text-cursor-width;
-                    }
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                clip: true;
+                field-text := Text {
+                    width: 100%;
+                    height: 100%;
+                    vertical-alignment: center;
+                    visible: input.text == "" && input.preedit-text == "";
+                    text: root.draft == "" ? root.placeholder : root.draft;
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    overflow: elide;
+                    accessible-role: none;
                 }
+                input := TextInput {
+                    property <length> scroll-offset;
 
-                accepted => { root.commit(); }
-                key-pressed(event) => {
-                    if event.text == Key.Backspace && self.text == "" && root.tokens.length > 0 {
-                        root.remove(root.tokens.length - 1);
-                        accept
-                    } else if event.text == "," || event.text == ";" || event.text == " " {
-                        root.commit();
-                        accept
-                    } else {
-                        reject
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll-offset));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: 100%;
+                    vertical-alignment: center;
+                    enabled: root.enabled;
+                    accessible-label: root.label;
+                    font-size: Theme.body-size;
+                    color: Theme.text-primary;
+                    selection-background-color: Theme.selected-bg;
+                    selection-foreground-color: Theme.text-primary;
+                    cursor-position-changed(position) => {
+                        if position.x + self.x < 0px {
+                            self.scroll-offset = -position.x;
+                        } else if position.x + self.x > parent.width - self.text-cursor-width {
+                            self.scroll-offset = parent.width - position.x - self.text-cursor-width;
+                        }
+                    }
+
+                    accepted => { root.commit(); }
+                    key-pressed(event) => {
+                        if event.text == Key.Backspace && self.text == "" && root.tokens.length > 0 {
+                            root.remove(root.tokens.length - 1);
+                            accept
+                        } else if event.text == "," || event.text == ";" || event.text == " " {
+                            root.commit();
+                            accept
+                        } else {
+                            reject
+                        }
                     }
                 }
             }

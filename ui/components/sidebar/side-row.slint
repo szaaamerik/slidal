@@ -19,10 +19,10 @@ export component SideRow inherits SideClickable {
 
     height: root.compact ? Theme.control-xl : Theme.control-md;
     border-radius: Theme.radius-m;
-    border-width: 1px;
     border-color: root.focus-visible ? Theme.accent-dim : transparent;
-    background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
-    animate background { duration: Theme.duration-fast; }
+    background: root.animated-background;
+    private property <brush> animated-background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
+    animate animated-background { duration: Theme.duration-fast; }
     clip: true;
 
     accessible-role: button;

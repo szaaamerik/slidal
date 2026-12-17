@@ -21,11 +21,6 @@ export component ComboBox inherits Rectangle {
 
     width: trigger-layout.preferred-width;
     height: Theme.control-md;
-    border-radius: Theme.radius-m;
-    border-width: 1px;
-    border-color: trigger.focus-visible || options.is-open ? Theme.accent : Theme.border;
-    background: trigger-touch.pressed ? Theme.selected-bg : trigger-touch.has-hover ? Theme.hover-bg : Theme.card-bg;
-    opacity: root.enabled ? 1 : Theme.opacity-disabled;
     forward-focus: trigger;
 
     accessible-role: combobox;
@@ -60,48 +55,56 @@ export component ComboBox inherits Rectangle {
         }
     }
 
-    trigger := ControlFocusScope {
-        enabled: root.can-open;
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == " "
-                || event.text == Key.DownArrow || event.text == Key.UpArrow {
-                root.open-options();
-                return accept;
-            }
-            return reject;
-        }
+    Rectangle {
+        border-radius: Theme.radius-m;
+        border-width: 1px;
+        border-color: trigger.focus-visible || options.is-open ? Theme.accent : Theme.border;
+        background: trigger-touch.pressed ? Theme.selected-bg : trigger-touch.has-hover ? Theme.hover-bg : Theme.card-bg;
+        opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
-        trigger-touch := TouchArea {
-            pointer-event(event) => { FocusCues.pointer-event(event); }
+        trigger := ControlFocusScope {
             enabled: root.can-open;
-            mouse-cursor: pointer;
-            clicked => { root.open-options(); }
-        }
-    }
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " "
+                    || event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    root.open-options();
+                    return accept;
+                }
+                return reject;
+            }
 
-    trigger-layout := HorizontalLayout {
-        padding-left: Theme.spacing-md;
-        padding-right: Theme.spacing-sm;
-        spacing: Theme.spacing-sm;
-        cross-axis-alignment: center;
-
-        Text {
-            text: root.has-selection ? root.current-value : root.placeholder;
-            color: root.has-selection ? Theme.text-primary : Theme.text-secondary;
-            font-size: Theme.body-size;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-            accessible-role: none;
+            trigger-touch := TouchArea {
+                pointer-event(event) => { FocusCues.pointer-event(event); }
+                enabled: root.can-open;
+                mouse-cursor: pointer;
+                clicked => { root.open-options(); }
+            }
         }
 
-        Path {
-            width: Theme.icon-sm;
-            height: Theme.icon-sm;
-            viewbox-width: 640;
-            viewbox-height: 640;
-            commands: options.is-open ? Icons.caret-up : Icons.caret-down;
-            fill: Theme.text-secondary;
+        trigger-layout := HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-sm;
+            spacing: Theme.spacing-sm;
+            cross-axis-alignment: center;
+
+            Text {
+                text: root.has-selection ? root.current-value : root.placeholder;
+                color: root.has-selection ? Theme.text-primary : Theme.text-secondary;
+                font-size: Theme.body-size;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+
+            Path {
+                width: Theme.icon-sm;
+                height: Theme.icon-sm;
+                viewbox-width: 640;
+                viewbox-height: 640;
+                commands: options.is-open ? Icons.caret-up : Icons.caret-down;
+                fill: Theme.text-secondary;
+            }
         }
     }
 

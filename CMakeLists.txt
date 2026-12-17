@@ -97,10 +97,31 @@ if(NOT HOST_LOGICAL_CORES OR HOST_LOGICAL_CORES LESS 1)
 endif()
 
 set(SLIDAL_UI_COMPILATION_UNITS "${HOST_LOGICAL_CORES}" CACHE STRING "Number of generated Slint C++ compilation units")
-set_property(TARGET slidal PROPERTY SLINT_BUNDLE_TRANSLATIONS "${CMAKE_CURRENT_SOURCE_DIR}/translations")
-set_property(TARGET slidal PROPERTY SLINT_NO_DEFAULT_TRANSLATION_CONTEXT TRUE)
-slint_target_sources(slidal slint-project.json COMPILATION_UNITS ${SLIDAL_UI_COMPILATION_UNITS})
-set_property(TARGET slidal PROPERTY SLINT_EMBED_RESOURCES embed-files)
+option(SLIDAL_PRECOMPILE_WINDOW_HEADER "Precompile the generated window header for multi-file UI builds" ON)
+
+set(slidal_slint_target slidal)
+if(SLIDAL_UI_COMPILATION_UNITS GREATER 1)
+    set(slidal_slint_target slidal_window)
+    add_library(slidal_window OBJECT)
+    target_link_libraries(slidal_window PUBLIC Slint::Slint)
+    set_property(TARGET slidal_window PROPERTY LINKER_LANGUAGE CXX)
+    target_link_libraries(slidal PRIVATE slidal_window)
+    target_precompile_headers(slidal_window PRIVATE <slint.h>)
+    if(SLIDAL_PRECOMPILE_WINDOW_HEADER)
+        target_precompile_headers(slidal_window PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app-window.h")
+    endif()
+    if(MSVC)
+        target_compile_definitions(slidal_window PRIVATE NOMINMAX)
+        target_compile_options(slidal_window PRIVATE /utf-8 /permissive- /bigobj)
+    endif()
+endif()
+
+set_target_properties(${slidal_slint_target} PROPERTIES
+    SLINT_TRANSLATION_DOMAIN slidal
+    SLINT_BUNDLE_TRANSLATIONS "${CMAKE_CURRENT_SOURCE_DIR}/translations"
+    SLINT_NO_DEFAULT_TRANSLATION_CONTEXT TRUE
+    SLINT_EMBED_RESOURCES embed-files)
+slint_target_sources(${slidal_slint_target} slint-project.json COMPILATION_UNITS ${SLIDAL_UI_COMPILATION_UNITS})
 
 target_precompile_headers(slidal PRIVATE
     <algorithm>

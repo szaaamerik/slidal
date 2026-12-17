@@ -49,232 +49,235 @@ export component PlayerDock inherits Rectangle {
     private property <length> dock-width: Math.max(496px, Math.min(816px, root.available-width - 2 * Theme.spacing-lg));
     width: root.dock-width;
     height: 64px;
-    background: Theme.panel-bg.with-alpha(Theme.opacity-panel);
-    border-width: 1px;
-    border-color: Theme.border;
-    border-radius: Theme.radius-xl;
-    clip: true;
-    drop-shadow-color: Theme.shadow-color;
-    drop-shadow-blur: Theme.elevation-lg-blur;
-    drop-shadow-offset-y: Theme.elevation-lg-offset-y;
 
-    TouchArea { }
+    Rectangle {
+        background: Theme.panel-bg.with-alpha(Theme.opacity-panel);
+        border-width: 1px;
+        border-color: Theme.border;
+        border-radius: Theme.radius-xl;
+        clip: true;
+        drop-shadow-color: Theme.shadow-color;
+        drop-shadow-blur: Theme.elevation-lg-blur;
+        drop-shadow-offset-y: Theme.elevation-lg-offset-y;
 
-    HorizontalLayout {
-        padding-left: Theme.spacing-sm;
-        padding-right: Theme.spacing-sm;
-        padding-top: Theme.spacing-sm;
-        padding-bottom: Theme.spacing-sm;
-        spacing: Theme.spacing-sm;
-        cross-axis-alignment: center;
+        TouchArea { }
 
         HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: Theme.spacing-xs;
+            padding-left: Theme.spacing-sm;
+            padding-right: Theme.spacing-sm;
+            padding-top: Theme.spacing-sm;
+            padding-bottom: Theme.spacing-sm;
+            spacing: Theme.spacing-sm;
             cross-axis-alignment: center;
 
-            if root.show-playback-modes: shuffle-button := IconButton {
-                compact: true;
-                icon-commands: Icons.shuffle;
-                icon-viewbox: 640;
-                label: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
-                is-active: Player.is-shuffled;
-                clicked => { Player.toggle-shuffle(); }
-            }
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: Theme.spacing-xs;
+                cross-axis-alignment: center;
 
-            previous-button := IconButton {
-                compact: true;
-                icon-commands: Icons.previous;
-                icon-viewbox: 640;
-                label: @tr("Previous track");
-                clicked => { Player.previous(); }
-            }
-
-            play-button := IconButton {
-                compact: true;
-                icon-commands: Player.is-playing ? Icons.pause : Icons.play;
-                icon-viewbox: 640;
-                label: Player.is-playing ? @tr("Pause") : @tr("Play");
-                prominent: true;
-                clicked => { Player.toggle-play(); }
-            }
-
-            next-button := IconButton {
-                compact: true;
-                icon-commands: Icons.next;
-                icon-viewbox: 640;
-                label: @tr("Next track");
-                clicked => { Player.next(); }
-            }
-
-            if root.show-playback-modes: repeat-button := IconButton {
-                compact: true;
-                icon-commands: Icons.repeat;
-                icon-viewbox: 640;
-                label: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
-                is-active: Player.repeat-mode != RepeatMode.off;
-                badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
-                clicked => { Player.cycle-repeat(); }
-            }
-        }
-
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-
-            info-row := Rectangle {
-                info-touch := TouchArea {
-                    pointer-event(event) => {
-                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
-                            root.menu-x = Math.max(0px, Math.min(
-                                info-touch.absolute-position.x + info-touch.mouse-x - root.absolute-position.x,
-                                root.width - root.menu-width));
-                            root.menu-y = info-touch.absolute-position.y + info-touch.mouse-y - root.absolute-position.y;
-                            dock-menu.show();
-                        }
-                    }
+                if root.show-playback-modes: shuffle-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.shuffle;
+                    icon-viewbox: 640;
+                    label: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
+                    is-active: Player.is-shuffled;
+                    clicked => { Player.toggle-shuffle(); }
                 }
 
-                HorizontalLayout {
-                    spacing: Theme.spacing-sm;
-                    cross-axis-alignment: center;
+                previous-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.previous;
+                    icon-viewbox: 640;
+                    label: @tr("Previous track");
+                    clicked => { Player.previous(); }
+                }
 
-                    song-info := SongInfo {
-                        cover-size: Theme.cover-sm;
-                        cover: Player.cover;
-                        track: Player.current-track;
-                        video-shortcut: Player.is-video && Navigation.page != NavPage.video;
-                        video-cover: Player.video-frame;
+                play-button := IconButton {
+                    compact: true;
+                    icon-commands: Player.is-playing ? Icons.pause : Icons.play;
+                    icon-viewbox: 640;
+                    label: Player.is-playing ? @tr("Pause") : @tr("Play");
+                    prominent: true;
+                    clicked => { Player.toggle-play(); }
+                }
 
-                        open-artist(artist) => { root.open-artist(artist); }
-                        open-video() => { Navigation.open-video(); }
+                next-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.next;
+                    icon-viewbox: 640;
+                    label: @tr("Next track");
+                    clicked => { Player.next(); }
+                }
+
+                if root.show-playback-modes: repeat-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.repeat;
+                    icon-viewbox: 640;
+                    label: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
+                    is-active: Player.repeat-mode != RepeatMode.off;
+                    badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
+                    clicked => { Player.cycle-repeat(); }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+
+                info-row := Rectangle {
+                    info-touch := TouchArea {
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
+                                root.menu-x = Math.max(0px, Math.min(
+                                    info-touch.absolute-position.x + info-touch.mouse-x - root.absolute-position.x,
+                                    root.width - root.menu-width));
+                                root.menu-y = info-touch.absolute-position.y + info-touch.mouse-y - root.absolute-position.y;
+                                dock-menu.show();
+                            }
+                        }
                     }
 
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
 
-                        Text {
-                            text: Format.track-duration(Math.round(Player.progress * Player.duration)) + " / " + Format.track-duration(Player.duration);
-                            min-width: 96px;
-                            font-family: Theme.font-mono;
-                            font-size: Theme.caption-size;
-                            color: Theme.text-secondary;
-                            horizontal-alignment: right;
-                            overflow: elide;
-                            accessible-role: none;
+                        song-info := SongInfo {
+                            cover-size: Theme.cover-sm;
+                            cover: Player.cover;
+                            track: Player.current-track;
+                            video-shortcut: Player.is-video && Navigation.page != NavPage.video;
+                            video-cover: Player.video-frame;
+
+                            open-artist(artist) => { root.open-artist(artist); }
+                            open-video() => { Navigation.open-video(); }
                         }
 
-                        if Player.quality-label != "": Text {
-                            text: Player.quality-label;
-                            min-width: 96px;
-                            font-family: Theme.font-mono;
-                            font-size: Theme.badge-size;
-                            color: Theme.text-tertiary;
-                            horizontal-alignment: right;
-                            overflow: elide;
-                            accessible-role: none;
-                        }
-                    }
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
 
-                    if Player.has-track: favorite-button := IconButton {
-                        compact: true;
-                        icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                        icon-viewbox: 640;
-                        label: Player.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
-                        is-active: Player.is-favorite;
-                        clicked => {
-                            if (Player.current-track.is-video) {
-                                Library.toggle-video-favorite(Player.current-track.id);
-                            } else {
-                                Library.toggle-track-favorite(Player.current-track.id);
+                            Text {
+                                text: Format.track-duration(Math.round(Player.progress * Player.duration)) + " / " + Format.track-duration(Player.duration);
+                                min-width: 96px;
+                                font-family: Theme.font-mono;
+                                font-size: Theme.caption-size;
+                                color: Theme.text-secondary;
+                                horizontal-alignment: right;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+
+                            if Player.quality-label != "": Text {
+                                text: Player.quality-label;
+                                min-width: 96px;
+                                font-family: Theme.font-mono;
+                                font-size: Theme.badge-size;
+                                color: Theme.text-tertiary;
+                                horizontal-alignment: right;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                        }
+
+                        if Player.has-track: favorite-button := IconButton {
+                            compact: true;
+                            icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                            icon-viewbox: 640;
+                            label: Player.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
+                            is-active: Player.is-favorite;
+                            clicked => {
+                                if (Player.current-track.is-video) {
+                                    Library.toggle-video-favorite(Player.current-track.id);
+                                } else {
+                                    Library.toggle-track-favorite(Player.current-track.id);
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            progress-slider := PlayerSlider {
-                label: @tr("Playback position");
-                value: root.seeking-drag ? root.drag-value : Player.progress;
-                height: 16px;
-                changed(v) => {
-                    root.seeking-drag = true;
-                    root.drag-value = v;
-                }
-                drag-ended(v) => {
-                    root.seeking-drag = false;
-                    Player.seek(v);
-                }
-            }
-        }
-
-        HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: Theme.spacing-xs;
-            cross-axis-alignment: center;
-
-            queue-panel := QueuePanel {
-                open-artist(artist) => { root.open-artist(artist); }
-                open-album(id) => { root.open-album(id); }
-                open-playlist(id) => { root.open-playlist(id); }
-                open-card(kind, id) => { root.open-card(kind, id); }
-            }
-
-            if root.show-lyrics && !Player.is-video: lyrics-button := IconButton {
-                compact: true;
-                icon-commands: Icons.lyrics;
-                icon-viewbox: 640;
-                label: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
-                is-active: Lyrics.visible;
-                clicked => { root.lyrics-toggled(); }
-            }
-
-            more-button := IconButton {
-                compact: true;
-                icon-commands: Icons.more-horizontal;
-                icon-viewbox: 640;
-                label: @tr("More playback controls");
-                clicked => {
-                    root.actions-anchor-x = more-button.absolute-position.x + more-button.width - root.absolute-position.x;
-                    root.actions-anchor-y = more-button.absolute-position.y - root.absolute-position.y;
-                    playback-menu.show();
-                }
-            }
-
-            HorizontalLayout {
-                spacing: root.show-audio-output ? Theme.spacing-xs : 0px;
-                cross-axis-alignment: center;
-
-                audio-output-button := IconButton {
-                    compact: true;
-                    visible: root.show-audio-output;
-                    is-disabled: !root.show-audio-output;
-                    width: root.show-audio-output ? Theme.control-sm : 0px;
-                    icon-commands: Icons.audio-output;
-                    icon-viewbox: 24;
-                    label: @tr("Audio output");
-                    clicked => { root.audio-output-requested(); }
-                }
-
-                volume-button := IconButton {
-                    compact: true;
-                    icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
-                    icon-viewbox: 640;
-                    label: @tr("Show volume controls");
-                    is-active: Player.is-muted;
-                    clicked => {
-                        if (volume-popup.is-open) {
-                            volume-popup.close();
-                        } else {
-                            root.volume-anchor-x = volume-button.absolute-position.x + volume-button.width - root.absolute-position.x;
-                            root.volume-anchor-y = volume-button.absolute-position.y - root.absolute-position.y;
-                            volume-popup.show();
-                        }
+                progress-slider := PlayerSlider {
+                    label: @tr("Playback position");
+                    value: root.seeking-drag ? root.drag-value : Player.progress;
+                    height: 16px;
+                    changed(v) => {
+                        root.seeking-drag = true;
+                        root.drag-value = v;
+                    }
+                    drag-ended(v) => {
+                        root.seeking-drag = false;
+                        Player.seek(v);
                     }
                 }
             }
 
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: Theme.spacing-xs;
+                cross-axis-alignment: center;
+
+                queue-panel := QueuePanel {
+                    open-artist(artist) => { root.open-artist(artist); }
+                    open-album(id) => { root.open-album(id); }
+                    open-playlist(id) => { root.open-playlist(id); }
+                    open-card(kind, id) => { root.open-card(kind, id); }
+                }
+
+                if root.show-lyrics && !Player.is-video: lyrics-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.lyrics;
+                    icon-viewbox: 640;
+                    label: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
+                    is-active: Lyrics.visible;
+                    clicked => { root.lyrics-toggled(); }
+                }
+
+                more-button := IconButton {
+                    compact: true;
+                    icon-commands: Icons.more-horizontal;
+                    icon-viewbox: 640;
+                    label: @tr("More playback controls");
+                    clicked => {
+                        root.actions-anchor-x = more-button.absolute-position.x + more-button.width - root.absolute-position.x;
+                        root.actions-anchor-y = more-button.absolute-position.y - root.absolute-position.y;
+                        playback-menu.show();
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: root.show-audio-output ? Theme.spacing-xs : 0px;
+                    cross-axis-alignment: center;
+
+                    audio-output-button := IconButton {
+                        compact: true;
+                        visible: root.show-audio-output;
+                        is-disabled: !root.show-audio-output;
+                        width: root.show-audio-output ? Theme.control-sm : 0px;
+                        icon-commands: Icons.audio-output;
+                        icon-viewbox: 24;
+                        label: @tr("Audio output");
+                        clicked => { root.audio-output-requested(); }
+                    }
+
+                    volume-button := IconButton {
+                        compact: true;
+                        icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
+                        icon-viewbox: 640;
+                        label: @tr("Show volume controls");
+                        is-active: Player.is-muted;
+                        clicked => {
+                            if (volume-popup.is-open) {
+                                volume-popup.close();
+                            } else {
+                                root.volume-anchor-x = volume-button.absolute-position.x + volume-button.width - root.absolute-position.x;
+                                root.volume-anchor-y = volume-button.absolute-position.y - root.absolute-position.y;
+                                volume-popup.show();
+                            }
+                        }
+                    }
+                }
+
+            }
         }
     }
 

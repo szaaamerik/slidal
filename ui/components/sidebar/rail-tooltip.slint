@@ -2,7 +2,7 @@ import { Theme } from "../../theme.slint";
 import { SideRail } from "../../states/index.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 
-export component RailTooltip inherits PopupPanel {
+export component RailTooltip inherits Rectangle {
     in property <length> anchor-x;
     in property <length> max-y;
 
@@ -13,18 +13,21 @@ export component RailTooltip inherits PopupPanel {
     y: Math.max(Theme.spacing-sm, Math.min(SideRail.y, root.max-y - self.height));
     width: Math.min(Theme.popup-width, label.preferred-width + 2 * Theme.spacing-sm);
     height: Theme.control-sm;
-    visible: root.shown;
 
-    label := Text {
-        x: Theme.spacing-sm;
-        width: parent.width - 2 * Theme.spacing-sm;
-        height: 100%;
-        text: SideRail.text;
-        font-size: Theme.small-size;
-        color: Theme.text-primary;
-        overflow: elide;
-        vertical-alignment: center;
-        accessible-role: none;
+    PopupPanel {
+        visible: root.shown;
+
+        label := Text {
+            x: Theme.spacing-sm;
+            width: parent.width - 2 * Theme.spacing-sm;
+            height: 100%;
+            text: SideRail.text;
+            font-size: Theme.small-size;
+            color: Theme.text-primary;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
     }
 
     delay-timer := Timer {

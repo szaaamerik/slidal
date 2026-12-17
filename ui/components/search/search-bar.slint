@@ -2,6 +2,7 @@ import { FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 
+import { IconButton } from "../primitives/icon-button.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 
@@ -17,7 +18,7 @@ export component SearchBar inherits Rectangle {
     in-out property <string> text <=> search-input.text;
     in property <string> placeholder-text: @tr("Search TIDAL...");
     in property <bool> enabled: true;
-    out property <bool> has-focus: search-input.has-focus || edit-menu.is-open;
+    out property <bool> has-focus: search-input.has-focus || clear-button.has-focus || edit-menu.is-open;
     out property <length> anchor-x: self.absolute-position.x;
     out property <length> anchor-y: self.absolute-position.y + self.height;
 
@@ -34,6 +35,7 @@ export component SearchBar inherits Rectangle {
 
     public function blur() {
         search-input.clear-focus();
+        clear-button.clear-focus();
     }
 
     changed has-focus => {
@@ -47,13 +49,7 @@ export component SearchBar inherits Rectangle {
     min-width: 144px;
     horizontal-stretch: 1;
     height: Theme.control-md;
-    background: Theme.card-bg;
-    border-width: 1px;
-    border-color: root.enabled && self.has-focus ? Theme.accent : Theme.border;
-    border-radius: Theme.radius-l;
     forward-focus: search-input;
-
-    opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
     function show-edit-menu(x: length, y: length) {
         search-input.focus();
@@ -62,97 +58,122 @@ export component SearchBar inherits Rectangle {
         edit-menu.show();
     }
 
-    TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: MouseCursor.text;
-        pointer-event(event) => {
-            FocusCues.pointer-event(event);
-            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
-                root.show-edit-menu(self.mouse-x, self.mouse-y);
+    Rectangle {
+        background: Theme.card-bg;
+        border-width: 1px;
+        border-color: root.enabled && root.has-focus ? Theme.accent : Theme.border;
+        border-radius: Theme.radius-l;
+        opacity: root.enabled ? 1 : Theme.opacity-disabled;
+
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.text;
+            pointer-event(event) => {
+                FocusCues.pointer-event(event);
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                    root.show-edit-menu(self.mouse-x, self.mouse-y);
+                }
             }
         }
-    }
 
-    HorizontalLayout {
-        padding-left: Theme.spacing-sm;
-        padding-right: Theme.spacing-sm;
-        spacing: Theme.spacing-sm;
+        HorizontalLayout {
+            padding-left: Theme.spacing-sm;
+            padding-right: Theme.spacing-sm + (clear-button.visible ? clear-button.width : 0px);
+            spacing: Theme.spacing-sm;
 
-        Rectangle {
-            width: Theme.icon-sm;
-
-            Path {
-                y: (parent.height - self.height) / 2;
-                viewbox-height: 640;
-                viewbox-width: 640;
-                fill: root.has-focus ? Theme.text-primary : Theme.text-secondary;
+            Rectangle {
                 width: Theme.icon-sm;
-                height: Theme.icon-sm;
-                commands: Icons.search;
+
+                Path {
+                    y: (parent.height - self.height) / 2;
+                    viewbox-height: 640;
+                    viewbox-width: 640;
+                    fill: root.has-focus ? Theme.text-primary : Theme.text-secondary;
+                    width: Theme.icon-sm;
+                    height: Theme.icon-sm;
+                    commands: Icons.search;
+                }
+            }
+
+            input-container := Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+
+                placeholder := Text {
+                    width: 100%;
+                    height: 100%;
+                    vertical-alignment: center;
+                    text: (root.text == "" && search-input.preedit-text == "") ? root.placeholder-text : "";
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    accessible-role: none;
+                }
+
+                search-input := TextInput {
+                    property <length> computed-x;
+
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed-x));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: 100%;
+                    vertical-alignment: center;
+                    font-size: Theme.body-size;
+                    color: Theme.text-primary;
+                    selection-background-color: Theme.selected-bg;
+                    selection-foreground-color: Theme.text-primary;
+                    enabled: root.enabled;
+                    accessible-label: root.placeholder-text;
+                    accessible-placeholder-text: root.placeholder-text;
+
+                    cursor-position-changed(cursor-position) => {
+                        if cursor-position.x + self.x < 0px {
+                            self.computed-x = - cursor-position.x;
+                        } else if cursor-position.x + self.x > parent.width - self.text-cursor-width {
+                            self.computed-x = parent.width - cursor-position.x - self.text-cursor-width;
+                        }
+                        root.interacted();
+                    }
+
+                    accepted => { root.accepted(self.text); }
+                    edited => { root.edited(self.text); }
+
+                    key-pressed(event) => {
+                        if event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift) {
+                            root.show-edit-menu(Theme.spacing-sm + Theme.icon-sm + Theme.spacing-sm, root.height);
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            root.move-selection(1);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.move-selection(-1);
+                            return accept;
+                        }
+                        if event.text == Key.Escape {
+                            search-input.clear-focus();
+                            root.dismissed();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
             }
         }
 
-        input-container := Rectangle {
-            horizontal-stretch: 1;
-            clip: true;
+        clear-button := IconButton {
+            x: parent.width - self.width - Theme.spacing-xs;
+            y: (parent.height - self.height) / 2;
+            visible: root.enabled && root.has-focus && root.text != "";
+            is-disabled: !self.visible;
+            compact: true;
+            icon-commands: Icons.cancel;
+            icon-viewbox: 640;
+            label: @tr("Clear search");
 
-            placeholder := Text {
-                width: 100%;
-                height: 100%;
-                vertical-alignment: center;
-                text: (root.text == "" && search-input.preedit-text == "") ? root.placeholder-text : "";
-                font-size: Theme.body-size;
-                color: Theme.text-tertiary;
-                accessible-role: none;
-            }
-
-            search-input := TextInput {
-                property <length> computed-x;
-
-                x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed-x));
-                width: max(parent.width - self.text-cursor-width, self.preferred-width);
-                height: 100%;
-                vertical-alignment: center;
-                font-size: Theme.body-size;
-                color: Theme.text-primary;
-                selection-background-color: Theme.selected-bg;
-                selection-foreground-color: Theme.text-primary;
-                enabled: root.enabled;
-                accessible-label: root.placeholder-text;
-                accessible-placeholder-text: root.placeholder-text;
-
-                cursor-position-changed(cursor-position) => {
-                    if cursor-position.x + self.x < 0px {
-                        self.computed-x = - cursor-position.x;
-                    } else if cursor-position.x + self.x > parent.width - self.text-cursor-width {
-                        self.computed-x = parent.width - cursor-position.x - self.text-cursor-width;
-                    }
-                    root.interacted();
-                }
-
-                accepted => { root.accepted(self.text); }
-                edited => { root.edited(self.text); }
-
-                key-pressed(event) => {
-                    if event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift) {
-                        root.show-edit-menu(Theme.spacing-sm + Theme.icon-sm + Theme.spacing-sm, root.height);
-                        return accept;
-                    }
-                    if event.text == Key.DownArrow {
-                        root.move-selection(1);
-                        return accept;
-                    }
-                    if event.text == Key.UpArrow {
-                        root.move-selection(-1);
-                        return accept;
-                    }
-                    if event.text == Key.Escape {
-                        search-input.clear-focus();
-                        root.dismissed();
-                        return accept;
-                    }
-                    return reject;
-                }
+            clicked => {
+                search-input.focus();
+                root.text = "";
+                root.edited(root.text);
             }
         }
     }

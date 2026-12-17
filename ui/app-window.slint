@@ -760,6 +760,8 @@ export component AppWindow inherits Window {
         }
 
         search-host := SearchHost {
+            width: 100%;
+            height: 100%;
             search-requested(query) => { root.search-requested(query); }
             open-share-link(query) => { return root.open-share-link(query); }
             search-cleared => { root.search-cleared(); }
@@ -867,6 +869,8 @@ export component AppWindow inherits Window {
     }
 
     login-overlay := LoginOverlay {
+        width: 100%;
+        height: 100%;
         login-busy: root.login-busy;
         is-logged-in: root.is-logged-in;
         login-result-visible <=> root.login-result-visible;

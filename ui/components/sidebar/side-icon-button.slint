@@ -13,10 +13,10 @@ export component SideIconButton inherits SideClickable {
     width: Theme.control-sm;
     height: Theme.control-sm;
     border-radius: Theme.radius-s;
-    border-width: 1px;
     border-color: root.focus-visible ? Theme.accent-dim : transparent;
-    background: root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent);
-    animate background { duration: Theme.duration-fast; }
+    background: root.animated-background;
+    private property <brush> animated-background: root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent);
+    animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.label;

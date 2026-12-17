@@ -4,7 +4,7 @@ import { LibrarySection } from "../../enums/index.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 
-export component LibraryMenu inherits PopupPanel {
+export component LibraryMenu inherits Rectangle {
     in property <length> anchor-x;
     in property <length> anchor-y;
     in property <length> max-y: 100000px;
@@ -25,7 +25,6 @@ export component LibraryMenu inherits PopupPanel {
     private property <bool> dismissed: false;
     private property <bool> pinned: false;
 
-    visible: root.open;
     x: root.anchor-x;
     y: Math.max(Theme.spacing-sm, Math.min(root.anchor-y, root.max-y - self.height));
     width: Theme.menu-width;
@@ -72,88 +71,92 @@ export component LibraryMenu inherits PopupPanel {
         }
     }
 
-    panel-touch := TouchArea {
-        width: 100%;
-        height: 100%;
-    }
+    PopupPanel {
+        visible: root.open;
 
-    keys := FocusScope {
-        x: 0;
-        y: 0;
-        width: 100%;
-        height: 100%;
-        focus-on-tab-navigation: false;
-
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                root.dismiss();
-                accept
-            } else {
-                reject
-            }
+        panel-touch := TouchArea {
+            width: 100%;
+            height: 100%;
         }
 
-        menu-layout := VerticalLayout {
-            padding: Theme.spacing-sm;
-            spacing: Theme.spacing-xs;
+        keys := FocusScope {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            focus-on-tab-navigation: false;
 
-            mixes-item := MenuItem {
-                text: @tr("Mixes & Radio");
-                icon-commands: Icons.mixes-radio;
-                icon-viewbox: 640;
-                clicked => {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
                     root.dismiss();
-                    root.selected(LibrarySection.mixes);
+                    accept
+                } else {
+                    reject
                 }
             }
 
-            playlists-item := MenuItem {
-                text: @tr("Playlists");
-                icon-commands: Icons.playlists;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected(LibrarySection.playlists);
-                }
-            }
+            menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
 
-            albums-item := MenuItem {
-                text: @tr("Albums");
-                icon-commands: Icons.albums;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected(LibrarySection.albums);
+                mixes-item := MenuItem {
+                    text: @tr("Mixes & Radio");
+                    icon-commands: Icons.mixes-radio;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.mixes);
+                    }
                 }
-            }
 
-            tracks-item := MenuItem {
-                text: @tr("Tracks");
-                icon-commands: Icons.music-note;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected(LibrarySection.tracks);
+                playlists-item := MenuItem {
+                    text: @tr("Playlists");
+                    icon-commands: Icons.playlists;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.playlists);
+                    }
                 }
-            }
 
-            profiles-item := MenuItem {
-                text: @tr("Profiles");
-                icon-commands: Icons.account;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected(LibrarySection.profiles);
+                albums-item := MenuItem {
+                    text: @tr("Albums");
+                    icon-commands: Icons.albums;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.albums);
+                    }
                 }
-            }
 
-            videos-item := MenuItem {
-                text: @tr("Videos");
-                icon-commands: Icons.video;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected(LibrarySection.videos);
+                tracks-item := MenuItem {
+                    text: @tr("Tracks");
+                    icon-commands: Icons.music-note;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.tracks);
+                    }
+                }
+
+                profiles-item := MenuItem {
+                    text: @tr("Profiles");
+                    icon-commands: Icons.account;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.profiles);
+                    }
+                }
+
+                videos-item := MenuItem {
+                    text: @tr("Videos");
+                    icon-commands: Icons.video;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.dismiss();
+                        root.selected(LibrarySection.videos);
+                    }
                 }
             }
         }

@@ -50,9 +50,10 @@ export component Sidebar inherits Rectangle {
     private property <length> menu-x: 0px;
     private property <length> menu-y: 0px;
 
-    width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
+    private property <length> animated-width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
+    width: root.animated-width;
     min-height: 0px;
-    animate width {
+    animate animated-width {
         duration: Theme.duration-fast;
         easing: spring(0.3);
     }

@@ -24,11 +24,6 @@ export component InputField inherits Rectangle {
     min-width: min(root.max-width, (field-text.text == "" ? 0px : field-text.preferred-width)
         + 2 * Theme.spacing-sm);
     height: Theme.control-md;
-    border-radius: Theme.radius-m;
-    border-width: 1px;
-    border-color: root.enabled && input.has-focus ? Theme.accent : Theme.border;
-    background: Theme.card-bg;
-    opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
     public function focus-input() {
         input.focus();
@@ -45,69 +40,77 @@ export component InputField inherits Rectangle {
         edit-menu.show();
     }
 
-    TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: MouseCursor.text;
-        pointer-event(event) => {
-            FocusCues.pointer-event(event);
-            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
-                root.show-edit-menu(self.mouse-x, self.mouse-y);
-            }
-        }
-    }
-
     Rectangle {
-        x: Theme.spacing-sm;
-        width: parent.width - 2 * Theme.spacing-sm;
-        height: 100%;
-        clip: true;
+        border-radius: Theme.radius-m;
+        border-width: 1px;
+        border-color: root.enabled && input.has-focus ? Theme.accent : Theme.border;
+        background: Theme.card-bg;
+        opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
-        field-text := Text {
-            width: 100%;
-            height: 100%;
-            vertical-alignment: center;
-            text: root.text == "" ? root.placeholder : root.text;
-            visible: root.text == "" && input.preedit-text == "";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            accessible-role: none;
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.text;
+            pointer-event(event) => {
+                FocusCues.pointer-event(event);
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                    root.show-edit-menu(self.mouse-x, self.mouse-y);
+                }
+            }
         }
 
-        input := TextInput {
-            property <length> scroll-offset;
-
-            x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll-offset));
-            width: max(parent.width - self.text-cursor-width, self.preferred-width);
+        Rectangle {
+            x: Theme.spacing-sm;
+            width: parent.width - 2 * Theme.spacing-sm;
             height: 100%;
-            vertical-alignment: center;
-            font-size: Theme.body-size;
-            color: Theme.text-primary;
-            selection-background-color: Theme.selected-bg;
-            selection-foreground-color: Theme.text-primary;
-            enabled: root.enabled;
-            text <=> root.text;
-            accessible-label: root.label;
-            accessible-placeholder-text: root.placeholder;
+            clip: true;
 
-            cursor-position-changed(position) => {
-                if position.x + self.x < 0px {
-                    self.scroll-offset = -position.x;
-                } else if position.x + self.x > parent.width - self.text-cursor-width {
-                    self.scroll-offset = parent.width - position.x - self.text-cursor-width;
-                }
+            field-text := Text {
+                width: 100%;
+                height: 100%;
+                vertical-alignment: center;
+                text: root.text == "" ? root.placeholder : root.text;
+                visible: root.text == "" && input.preedit-text == "";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                accessible-role: none;
             }
 
-            key-pressed(event) => {
-                if root.enabled && (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
-                    root.show-edit-menu(Theme.spacing-sm, root.height);
-                    accept
-                } else {
-                    reject
-                }
-            }
+            input := TextInput {
+                property <length> scroll-offset;
 
-            edited => { root.edited(); }
-            accepted => { root.accepted(); }
+                x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll-offset));
+                width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                vertical-alignment: center;
+                font-size: Theme.body-size;
+                color: Theme.text-primary;
+                selection-background-color: Theme.selected-bg;
+                selection-foreground-color: Theme.text-primary;
+                enabled: root.enabled;
+                text <=> root.text;
+                accessible-label: root.label;
+                accessible-placeholder-text: root.placeholder;
+
+                cursor-position-changed(position) => {
+                    if position.x + self.x < 0px {
+                        self.scroll-offset = -position.x;
+                    } else if position.x + self.x > parent.width - self.text-cursor-width {
+                        self.scroll-offset = parent.width - position.x - self.text-cursor-width;
+                    }
+                }
+
+                key-pressed(event) => {
+                    if root.enabled && (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
+                        root.show-edit-menu(Theme.spacing-sm, root.height);
+                        accept
+                    } else {
+                        reject
+                    }
+                }
+
+                edited => { root.edited(); }
+                accepted => { root.accepted(); }
+            }
         }
     }
 

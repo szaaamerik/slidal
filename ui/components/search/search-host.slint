@@ -5,9 +5,6 @@ import { SearchBar } from "search-bar.slint";
 import { SearchPopup } from "search-popup.slint";
 
 export component SearchHost inherits Rectangle {
-    width: 100%;
-    height: 100%;
-
     callback search-requested(string);
     callback open-share-link(string) -> bool;
     callback search-cleared();
