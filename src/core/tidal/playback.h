@@ -10,7 +10,10 @@
 namespace slidal::tidal
 {
 
+enum class AssetPresentation { unknown, full, preview };
+
 struct ResolvedTrack {
+    AssetPresentation presentation{AssetPresentation::unknown};
     std::string url;
     std::array<unsigned char, 16> key{};
     std::array<unsigned char, 16> iv{};

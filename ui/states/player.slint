@@ -6,7 +6,9 @@ export enum QueueStatus { ready, loading, failed }
 export global Player {
     in-out property <Track> current-track;
     out property <bool> has-track: current-track.id != 0;
-    out property <int> duration: current-track.duration;
+    out property <int> duration: is-preview ? preview-duration : current-track.duration;
+    in property <bool> is-preview: false;
+    in property <int> preview-duration;
     in-out property <[Song]> queue;
     in property <QueueStatus> queue-status: QueueStatus.ready;
     in property <bool> queue-editable: true;

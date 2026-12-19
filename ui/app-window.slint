@@ -475,8 +475,8 @@ export component AppWindow inherits Window {
                     album-page := AlbumPage {
                         page: NavPage.album;
 
-                        play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
-                        shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
+                        play-album => { Player.play-context(AlbumView.songs, AlbumView.play-index, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
+                        shuffle-album => { Player.play-context-shuffled(AlbumView.songs, AlbumView.play-index, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                     }
 
                     artist-page := ArtistPage {

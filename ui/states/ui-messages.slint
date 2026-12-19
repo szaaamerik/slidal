@@ -91,6 +91,7 @@ export global UiMessages {
     public function track-playback-failed(title: string, reason: string) -> string { return @tr("Couldn't play {0} ({1})", title, reason); }
     public function track-unavailable() -> string { return @tr("Track unavailable"); }
     public function track-unavailable-on-tidal() -> string { return @tr("Track unavailable on TIDAL"); }
+    public function full-track-playback-unavailable() -> string { return @tr("Full playback is unavailable."); }
     public function tracks-already-in-playlist() -> string { return @tr("Tracks already in playlist"); }
     public function video-protected() -> string { return @tr("This video is protected and can't be played"); }
     public function video-unavailable() -> string { return @tr("This video can't be played right now"); }

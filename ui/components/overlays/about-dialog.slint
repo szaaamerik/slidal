@@ -11,9 +11,9 @@ export component AboutDialog inherits DialogShell {
     private property <string> link-error;
 
     panel-label: @tr("About Slidal");
-    panel-subtitle: root.build-version == "" ? "Local build"
+    panel-subtitle: root.build-version == "" ? @tr("Local build")
         : root.release-build ? @tr("Version {0}", root.build-version)
-        : "Development build " + root.build-version;
+        : @tr("Development build {0}", root.build-version);
     changed open => { root.link-error = ""; }
 
     function open-link(url: string) {

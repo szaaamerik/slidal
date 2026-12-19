@@ -31,8 +31,9 @@ export component QueueRow inherits Clickable {
     animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.song.track.title
-        + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name);
+    accessible-label: root.song.track.artists[0].name == ""
+        ? root.song.track.title
+        : @tr("{0} by {1}", root.song.track.title, root.song.track.artists[0].name);
     accessible-action-default => { if root.can-activate { root.activated(); } }
 
     clicked => {

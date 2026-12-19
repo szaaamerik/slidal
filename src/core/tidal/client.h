@@ -55,6 +55,8 @@ class TidalClient
     [[nodiscard]] Params desktop_params() const;
 
     void authenticate(std::function<void(SessionRestore)> on_done);
+    void load_current_user(std::function<void(std::string)> on_id, std::function<void(Error)> on_error);
+    [[nodiscard]] std::string_view country_code() const;
 
     template <class T, class Parse>
     void get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,
@@ -111,6 +113,8 @@ class TidalClient
     TokenStore &tokens_;
     Dispatcher dispatch_;
     std::string locale_;
+    std::string country_code_;
+    std::uint64_t country_session_{};
     std::vector<std::thread> workers_;
     std::mutex mutex_;
     std::condition_variable cv_;

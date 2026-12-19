@@ -1,6 +1,7 @@
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Theme } from "../../theme.slint";
-import { Navigation, Player, PlaylistPicker } from "../../states/index.slint";
+import { Navigation, Notifier, Player, PlaylistPicker } from "../../states/index.slint";
+import { NotificationSeverity } from "../../enums/index.slint";
 import { Icons } from "../../icons.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
@@ -13,6 +14,7 @@ export component TrackContextMenu inherits PopupWindow {
     in property <length> anchor-x: 0px;
     in property <length> anchor-y: 0px;
     in property <bool> open-up: false;
+    in property <bool> show-tidal-listing: false;
 
     callback open-artist(ArtistRef);
     callback open-album(int);
@@ -33,6 +35,18 @@ export component TrackContextMenu inherits PopupWindow {
         menu-layout := VerticalLayout {
             padding: Theme.spacing-sm;
             spacing: Theme.spacing-xs;
+
+            if root.song.track.purchase-only || root.show-tidal-listing: MenuItem {
+                text: @tr("View on TIDAL");
+                icon-commands: Icons.share;
+                icon-viewbox: 640;
+                clicked => {
+                    if (!Platform.open-url("https://tidal.com/track/" + root.song.track.id)) {
+                        Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
+                    }
+                    root.close();
+                }
+            }
 
             play-next-item := MenuItem {
                 text: @tr("Play next");

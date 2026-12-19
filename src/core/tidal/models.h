@@ -90,7 +90,9 @@ struct Track {
     bool is_dolby_atmos{false};
     std::string isrc;
     bool is_uploaded{false};
+    bool has_upload_provider{false};
     bool is_video{false};
+    bool purchase_only{false};
     int track_number{0};
     int disc_number{1};
     bool disc_start{false};
@@ -115,6 +117,7 @@ struct Album {
     int number_of_volumes{1};
     int duration{0};
     bool is_explicit{false};
+    bool purchase_only{false};
 
     [[nodiscard]] static Album from_v2(simdjson::dom::element resource,
                                        const IncludedMap &included);
@@ -127,6 +130,13 @@ struct AlbumDetail {
     std::vector<Track> tracks;
     std::string next_cursor;
 };
+
+struct PurchasesPage {
+    std::vector<std::string> subject_ids;
+    std::string next_cursor;
+};
+
+[[nodiscard]] std::optional<PurchasesPage> parse_purchases_page(simdjson::dom::element root);
 
 struct Artist {
     std::string id;
@@ -327,7 +337,6 @@ parse_collaborators(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<DynamicItemsPage> parse_dynamic_items_page(simdjson::dom::element root);
 
-[[nodiscard]] std::optional<std::string> parse_user_id(simdjson::dom::element root);
 
 [[nodiscard]] std::vector<TrackArtist> parse_artists(simdjson::dom::element resource, const IncludedMap &included);
 [[nodiscard]] std::string next_page_cursor(simdjson::dom::element root);

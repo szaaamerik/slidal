@@ -164,7 +164,9 @@ inline Track to_track(const tidal::Track &track)
     row.is_explicit = track.explicit_rating.value_or(false);
     row.is_dolby_atmos = track.is_dolby_atmos;
     row.is_uploaded = track.is_uploaded;
+    row.show_upload_badge = track.is_uploaded || track.has_upload_provider;
     row.is_video = track.is_video;
+    row.purchase_only = track.purchase_only;
     row.track_number = track.track_number;
     row.disc_number = track.disc_number;
     row.disc_start = track.disc_start;

@@ -167,8 +167,8 @@ export component PlayerDock inherits Rectangle {
                                 accessible-role: none;
                             }
 
-                            if Player.quality-label != "": Text {
-                                text: Player.quality-label;
+                            if Player.is-preview || Player.quality-label != "": Text {
+                                text: Player.is-preview ? @tr("Preview") : Player.quality-label;
                                 min-width: 96px;
                                 font-family: Theme.font-mono;
                                 font-size: Theme.badge-size;
@@ -282,6 +282,7 @@ export component PlayerDock inherits Rectangle {
     }
 
     dock-menu := TrackContextMenu {
+        show-tidal-listing: Player.is-preview;
         anchor-x: root.menu-x;
         anchor-y: root.menu-y;
         open-up: true;

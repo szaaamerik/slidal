@@ -95,6 +95,7 @@ class PlayerController
     void play_single_track(const tidal::Track &track, std::optional<PlaybackStart> remote);
     void initialize_playback(std::optional<PlaybackStart> remote);
     void start_track(const Track &track, std::optional<PlaybackStart> remote = std::nullopt);
+    void remember_current();
     void renegotiate_audio_output();
     void recover_bit_perfect(bool use_processing);
     void block_bit_perfect(slint::SharedString reason);
@@ -148,6 +149,7 @@ class PlayerController
     std::unique_ptr<power::PowerMonitor> power_monitor_;
     std::unique_ptr<audio::DefaultDeviceMonitor> default_device_monitor_;
     bool media_stopped_{false};
+    bool current_can_enter_history_{false};
     std::optional<ConnectQueue> remote_;
     std::uint64_t track_revision_{};
     playback::PlaybackFailure remote_failure_{playback::PlaybackFailure::none};

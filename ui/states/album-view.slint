@@ -18,6 +18,9 @@ export global AlbumView {
     in-out property <string> label;
     in-out property <bool> is-explicit: false;
     in-out property <bool> is-favorite: false;
+    in-out property <int> play-index: -1;
+    in-out property <bool> can-shuffle: false;
+    in-out property <bool> show-tidal-listing: false;
     in-out property <[Song]> songs;
     in-out property <[DiscographyShelfRef]> shelves;
     in-out property <bool> shelves-loading: false;
@@ -42,6 +45,9 @@ export global AlbumView {
         copyright = "";
         label = "";
         is-favorite = false;
+        play-index = -1;
+        can-shuffle = false;
+        show-tidal-listing = false;
         songs = [];
         shelves = [];
         shelves-loading = false;

@@ -1715,3 +1715,39 @@ msgstr "Sprawdź, czy certyfikat i pasujący klucz prywatny są poprawnymi plika
 
 msgid "Couldn't open this port. Try a different port or use Automatic."
 msgstr "Nie udało się otworzyć tego portu. Wybierz inny port lub ustaw tryb automatyczny."
+
+msgid "Artist radio"
+msgstr "Radio wykonawcy"
+
+msgid "Clear search"
+msgstr "Wyczyść wyszukiwanie"
+
+msgid "Explicit"
+msgstr "Treści dla dorosłych"
+
+msgid "Full playback is unavailable."
+msgstr "Nie można odtworzyć pełnej wersji."
+
+msgid "My Tracks"
+msgstr "Moje utwory"
+
+msgid "Next items"
+msgstr "Następne pozycje"
+
+msgid "Preview"
+msgstr "Fragment"
+
+msgid "Previous items"
+msgstr "Poprzednie pozycje"
+
+msgid "Purchase required"
+msgstr "Wymaga zakupu"
+
+msgid "View on TIDAL"
+msgstr "Otwórz w TIDAL"
+
+msgid "{0} by {1}"
+msgstr "{0}, wykonawca {1}"
+
+msgid "{0} {1}"
+msgstr "{0} {1}"

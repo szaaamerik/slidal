@@ -82,6 +82,11 @@ inline Route me_user()
     return {openapi_base, "users/me", jsonapi_accept, true};
 }
 
+inline Route purchases()
+{
+    return {openapi_base, "purchases", jsonapi_accept, true};
+}
+
 inline Route playlist(std::string_view id)
 {
     return {openapi_base, "playlists/" + std::string{id}, jsonapi_accept, true};

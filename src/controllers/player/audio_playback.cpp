@@ -134,7 +134,7 @@ void AudioPlayback::resolve(int track_id, tidal::StreamingQuality quality, std::
         tidal::routes::playback_info(std::to_string(track_id), tidal::quality_name(quality)),
         tidal::Params{{"audioquality", std::string{tidal::quality_name(quality)}},
                       {"playbackmode", "STREAM"},
-                      {"assetpresentation", "FULL"}},
+                      {"assetpresentation", !next && start_.preview ? "PREVIEW" : "FULL"}},
         [this, generation, track_id, quality, next, prefetch_generation](std::string body) mutable {
             if (generation_ == generation && (!next || prefetch_generation_ == prefetch_generation))
                 on_playback_info(std::move(body), track_id, std::move(quality), generation, next);
@@ -152,6 +152,26 @@ void AudioPlayback::on_playback_info(std::string body, int track_id, tidal::Stre
     if (!resolved) {
         fallback_or_stop(track_id, std::move(quality), generation, next,
                          tidal::Error{0, "parse", "Could not read the track stream"});
+        return;
+    }
+
+    if (resolved->presentation == tidal::AssetPresentation::preview) {
+        if (next)
+            return;
+        if (!start_.preview) {
+            if (!start_.allow_preview) {
+                events_.preview_required();
+                return;
+            }
+            start_.preview = true;
+            start_.position_ms = 0;
+            events_.preview_started();
+        }
+    }
+    const auto expected = !next && start_.preview ? tidal::AssetPresentation::preview : tidal::AssetPresentation::full;
+    if (resolved->presentation != expected) {
+        fallback_or_stop(track_id, std::move(quality), generation, next,
+                         tidal::Error{0, "parse", "Unexpected playback presentation"});
         return;
     }
 
@@ -227,7 +247,8 @@ void AudioPlayback::fallback_or_stop(int track_id, tidal::StreamingQuality quali
         prefetch_.reset();
         return;
     }
-    events_.failed(failure_reason(window_, error), error.status != 401, playback_failure_kind(error));
+    events_.failed(failure_reason(window_, error), !start_.preview && error.status != 401,
+                   playback_failure_kind(error));
 }
 
 void AudioPlayback::on_engine_error(audio::AudioEngine::Error error)
@@ -267,7 +288,7 @@ void AudioPlayback::on_engine_error(audio::AudioEngine::Error error)
         window_->global<Player>().set_error(message);
         return;
     }
-    events_.failed(message, true,
+    events_.failed(message, !start_.preview,
                    error == audio::AudioEngine::Error::stream_failed ? playback::PlaybackFailure::temporary
                                                                      : playback::PlaybackFailure::permanent);
 }

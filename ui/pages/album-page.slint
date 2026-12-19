@@ -2,13 +2,14 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
 import { ArtistRef } from "../models/index.slint";
-import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { MediaKind, NotificationSeverity, PlaybackContext } from "../enums/index.slint";
 import {
     Layout,
     Library,
     Navigation,
     Player,
     AlbumView,
+    Notifier,
 } from "../states/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { ArtistLinks } from "../components/media/artist-links.slint";
@@ -98,17 +99,25 @@ export component AlbumPage inherits PageSurface {
                 icon-viewbox: 640;
                 primary: true;
                 icon-only: root.compact-mode;
-                is-disabled: AlbumView.songs.length == 0;
+                is-disabled: AlbumView.play-index < 0;
                 clicked => { root.play-album(); }
             }
 
-            album-shuffle := ActionButton {
+            if AlbumView.can-shuffle: ActionButton {
                 label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 icon-viewbox: 640;
                 icon-only: root.compact-mode;
-                is-disabled: AlbumView.songs.length == 0;
                 clicked => { root.shuffle-album(); }
+            }
+
+            if AlbumView.show-tidal-listing: ActionButton {
+                label: @tr("View on TIDAL");
+                clicked => {
+                    if (!Platform.open-url(AlbumView.share-url)) {
+                        Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
+                    }
+                }
             }
 
             ActionButton {

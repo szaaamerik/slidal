@@ -18,6 +18,8 @@ class AudioPlayback
         std::function<void(const UpcomingTrack &, std::uint64_t, std::uint64_t)> advanced;
         std::function<void(slint::SharedString, bool, playback::PlaybackFailure)> failed;
         std::function<void(slint::SharedString)> blocked;
+        std::function<void()> preview_required;
+        std::function<void()> preview_started;
     };
     AudioPlayback(audio::AudioEngine &engine, tidal::TidalClient &client, SettingsStore &settings,
                   slint::ComponentHandle<AppWindow> window, Events events)

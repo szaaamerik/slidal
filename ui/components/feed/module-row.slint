@@ -54,10 +54,10 @@ export component ModuleRow inherits Clickable {
 
     accessible-role: button;
     accessible-label: (root.item.kind == MediaKind.track
-        ? root.item.title
+        ? (root.item.song.track.artists[0].name == ""
+                ? root.item.title
+                : @tr("{0} by {1}", root.item.title, root.item.song.track.artists[0].name))
             + (root.item.song.track.is-explicit ? ", " + @tr("Explicit") : "")
-            + (root.item.song.track.artists[0].name == ""
-                ? "" : " by " + root.item.song.track.artists[0].name)
         : root.item.subtitle == ""
             ? root.item.title
             : root.item.title + ", " + root.item.subtitle)

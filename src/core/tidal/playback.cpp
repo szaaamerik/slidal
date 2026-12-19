@@ -311,6 +311,12 @@ std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
     if (!resolved)
         return std::nullopt;
 
+    const auto presentation = json::str(root, "assetPresentation");
+    if (presentation == "FULL")
+        resolved->presentation = AssetPresentation::full;
+    else if (presentation == "PREVIEW")
+        resolved->presentation = AssetPresentation::preview;
+
     resolved->bit_depth = static_cast<int>(json::integer(root, "bitDepth"));
     resolved->sample_rate = static_cast<int>(json::integer(root, "sampleRate"));
     if (auto value = json::field(root, "trackReplayGain")) {

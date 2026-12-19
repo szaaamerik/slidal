@@ -70,7 +70,12 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                                  std::uint64_t output) { on_advanced(track, revision, output); },
               .failed = [this](slint::SharedString reason, bool skip,
                                playback::PlaybackFailure failure) { handle_playback_failure(reason, skip, failure); },
-              .blocked = [this](slint::SharedString reason) { block_bit_perfect(reason); }}),
+              .blocked = [this](slint::SharedString reason) { block_bit_perfect(reason); },
+              .preview_required = [this] {
+                  handle_playback_failure(window_->global<UiMessages>().invoke_full_track_playback_unavailable(),
+                                          false, playback::PlaybackFailure::unavailable);
+              },
+              .preview_started = [this] { window_->global<Player>().set_is_preview(true); }}),
       video_(client_, covers_, settings_, window_,
              {.metadata = [this](const Track &track) { apply_track(track, generation_); },
               .thumbnail = [this](const std::string &path) { media_.thumbnail(path); },
@@ -206,7 +211,8 @@ void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, i
         const Track current = player.get_current_track();
         const bool same_media = current.id == clicked->track.id && current.is_video == clicked->track.is_video;
         const auto state = status().state;
-        if (same_media && state != playback::PlaybackState::idle && state != playback::PlaybackState::failed) {
+        if (same_media && (!player.get_is_preview() || state == playback::PlaybackState::playing) &&
+            state != playback::PlaybackState::idle && state != playback::PlaybackState::failed) {
             toggle_playback();
             return;
         }
@@ -226,8 +232,7 @@ void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, i
     if (tracks.empty())
         return;
 
-    if (has_current())
-        queue_.push_history(current_track());
+    remember_current();
     auto selected = queue_.replace(std::move(tracks), start_index, shuffled_request);
     if (!selected)
         return;
@@ -311,6 +316,7 @@ void PlayerController::play()
     if (!has_current())
         return;
     if (state.state == playback::PlaybackState::idle ||
+        (audio_.ended() && window_->global<Player>().get_is_preview()) ||
         (remote_ && (audio_.ended() || remote_failure_ != playback::PlaybackFailure::none ||
                      (state.duration_ms && state.position_ms >= state.duration_ms)))) {
         start_track(current_track(), remote_ ? std::optional{PlaybackStart{}} : std::nullopt);
@@ -397,8 +403,7 @@ void PlayerController::set_remote_playback(bool active, bool reset)
 
 void PlayerController::play_single_track(const tidal::Track &track, std::optional<PlaybackStart> remote)
 {
-    if (has_current())
-        queue_.push_history(current_track());
+    remember_current();
 
     audio_.invalidate_prefetch();
     const Track row = to_track(track);
@@ -469,8 +474,7 @@ void PlayerController::play_queue_index(int position, bool open_video_page)
         return;
     audio_.invalidate_prefetch();
     model_.remove_queue_rows(selection->rows);
-    if (has_current())
-        queue_.push_history(current_track());
+    remember_current();
     start_track(selection->track);
     if (open_video_page)
         notify_video_page(selection->track);
@@ -485,7 +489,7 @@ void PlayerController::play_history(int position)
         return;
     audio_.invalidate_prefetch();
     if (has_current() && current_track().id != track->id)
-        queue_.push_history(current_track());
+        remember_current();
     start_track(*track);
     notify_video_page(*track);
 }
@@ -514,9 +518,17 @@ void PlayerController::start_track(const Track &track, std::optional<PlaybackSta
         video_.cancel_preview();
     ++generation_;
     apply_track(track, generation_);
-    audio_.start(track.id, remote.value_or(PlaybackStart{}));
+    auto start = remote.value_or(PlaybackStart{});
+    start.allow_preview = !remote;
+    audio_.start(track.id, start);
     publish_status();
     model_.sync_history_model();
+}
+
+void PlayerController::remember_current()
+{
+    if (has_current() && current_can_enter_history_)
+        queue_.push_history(current_track());
 }
 
 void PlayerController::renegotiate_audio_output()
@@ -580,7 +592,7 @@ void PlayerController::go_back()
         return;
 
     const auto position = status().position_ms;
-    if (position > k_restart_threshold_ms) {
+    if (position > k_restart_threshold_ms || window_->global<Player>().get_is_preview()) {
         if (video_.active())
             video_.seek(0);
         else
@@ -739,6 +751,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 {
     ++track_revision_;
     media_stopped_ = false;
+    current_can_enter_history_ = track.is_video;
     window_->global<AudioOutputView>().set_playback_error(slint::SharedString{});
     const auto &notifier = window_->global<Notifier>();
     if (notifier.get_audio_output_action())
@@ -747,6 +760,8 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
         track_sink_(track);
 
     auto &player = window_->global<Player>();
+    player.set_is_preview(false);
+    player.set_preview_duration(0);
     player.set_current_track(track);
     player.set_title_line(slint::SharedString{title_line(track)});
     const tidal::fav_kind fav = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
@@ -811,7 +826,16 @@ void PlayerController::seek_playback(std::uint64_t target_ms)
 void PlayerController::on_audio_loaded(const Track &track, std::uint64_t output_ns)
 {
     last_fm_.end(output_ns);
-    begin_last_fm_track(track, output_ns);
+    const auto &player = window_->global<Player>();
+    if (player.get_is_preview()) {
+        auto preview = track;
+        preview.duration = static_cast<int>((audio_.status().duration_ms + 500) / 1000);
+        player.set_preview_duration(preview.duration);
+        media_.update_media_metadata(preview);
+    } else {
+        current_can_enter_history_ = true;
+        begin_last_fm_track(track, output_ns);
+    }
     media_.position(publish_status());
 }
 
@@ -822,8 +846,10 @@ void PlayerController::on_finished(std::uint64_t output_ns)
         stop_after_queue_end();
         return;
     }
+    const bool preview = window_->global<Player>().get_is_preview();
     if (queue_.repeat() == RepeatMode::One) {
-        begin_last_fm_track(current_track(), output_ns);
+        if (!preview)
+            begin_last_fm_track(current_track(), output_ns);
         audio_.seek(0);
         audio_.set_playing(true);
         media_.notify_seek(0);
@@ -832,7 +858,7 @@ void PlayerController::on_finished(std::uint64_t output_ns)
     if (queue_.upcoming().empty() && queue_.can_refill())
         refill_context();
     if (queue_.upcoming().empty()) {
-        if (settings_.get().autoplay)
+        if (!preview && settings_.get().autoplay)
             extend_radio();
         else
             stop_after_queue_end();
@@ -854,9 +880,9 @@ void PlayerController::on_advanced(const UpcomingTrack &next, std::uint64_t revi
         if (auto selected = queue_.select(0))
             model_.remove_queue_rows(selected->rows);
     }
-    if (has_current())
-        queue_.push_history(current_track());
+    remember_current();
     apply_track(track, generation_);
+    current_can_enter_history_ = true;
     publish_status();
     if (remote_ && connect_queue_command_sink_)
         connect_queue_command_sink_({connect::QueueAction::advanced, revision, std::string{next.item_id}});
@@ -913,6 +939,8 @@ void PlayerController::tick()
     player.set_progress(duration ? std::clamp(static_cast<float>(position) / static_cast<float>(duration), 0.0f, 1.0f)
                                  : 0.0f);
     if (video_.active())
+        return;
+    if (player.get_is_preview())
         return;
     if (playing)
         consecutive_failures_ = 0;
@@ -982,8 +1010,7 @@ void PlayerController::apply_normalization_change(float target_lufs)
 
 void PlayerController::play_video_solo(std::string video_id)
 {
-    if (has_current())
-        queue_.push_history(current_track());
+    remember_current();
 
     audio_.invalidate_prefetch();
     Track stub;
@@ -1051,6 +1078,7 @@ void PlayerController::sign_out_reset()
     set_remote_playback(false);
     last_fm_.end(engine_.rendered_ns());
     media_stopped_ = false;
+    current_can_enter_history_ = false;
 
     window_->global<AudioOutputView>().set_playback_error(slint::SharedString{});
     ++generation_;
@@ -1063,6 +1091,8 @@ void PlayerController::sign_out_reset()
     queue_clear();
 
     auto &player = window_->global<Player>();
+    player.set_is_preview(false);
+    player.set_preview_duration(0);
     player.set_current_track(Track{});
     player.set_title_line(slint::SharedString{});
     player.set_cover(slint::Image());

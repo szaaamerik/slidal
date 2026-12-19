@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace slidal
@@ -29,9 +30,11 @@ class AlbumController
     void refresh_favorites(tidal::fav_kind kind);
 
   private:
-    void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation);
+    void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation, std::string country_code);
     void fetch_tracks_page(const std::string &album_id, std::uint64_t generation, std::string cursor,
-                           std::shared_ptr<slint::VectorModel<Song>> model);
+                           std::shared_ptr<slint::VectorModel<Song>> model, std::string country_code);
+    void update_playback_actions(std::uint64_t generation);
+    void fetch_purchases(bool albums, std::uint64_t generation, std::string cursor = {});
     void load_shelves(const std::string &album_id, std::uint64_t generation);
     void apply_shelves(const std::string &album_id, const std::string &page_id,
                        std::vector<tidal::DynamicModule> modules, std::string cursor,
@@ -48,6 +51,10 @@ class AlbumController
     CoverLoader &covers_;
     slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
+    bool album_purchase_only_{};
+    bool album_owned_{};
+    bool purchases_requested_{};
+    std::unordered_set<int> owned_tracks_;
 };
 
 } // namespace slidal

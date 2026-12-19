@@ -94,8 +94,7 @@ void LibraryController::set_on_user_id_loaded(std::function<void(std::string_vie
 void LibraryController::fetch_user_id()
 {
     user_id_loading_ = true;
-    client_.get_json<std::string>(
-        tidal::routes::me_user(), {}, tidal::parse_user_id,
+    client_.load_current_user(
         [this](std::string id) {
             user_id_loading_ = false;
             user_id_ = std::move(id);

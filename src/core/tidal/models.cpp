@@ -5,6 +5,7 @@
 #include <ada.h>
 
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -20,6 +21,29 @@ int numeric_id(std::string_view text)
     int value = 0;
     std::from_chars(text.data(), text.data() + text.size(), value);
     return value;
+}
+
+bool permits_stream(simdjson::dom::element rules, std::string_view usage)
+{
+    if (const auto types = json::array(rules, usage))
+        for (auto type : *types)
+            if (std::string_view name; type.get_string().get(name) == simdjson::SUCCESS && name == "STREAM")
+                return true;
+    return false;
+}
+
+bool requires_purchase_to_stream(simdjson::dom::element resource, const IncludedMap &included)
+{
+    const auto rule = relationship_first(resource, "usageRules", included);
+    if (!rule)
+        return false;
+    const auto attributes = json::field(*rule, "attributes");
+    if (!attributes || json::str(*attributes, "countryCode").empty())
+        return false;
+    const auto valid_from = iso_timestamp_seconds(json::str(*attributes, "validFrom"));
+    return std::chrono::sys_seconds{std::chrono::seconds{valid_from}} <= std::chrono::system_clock::now() &&
+           permits_stream(*attributes, "paid") && !permits_stream(*attributes, "subscription") &&
+           !permits_stream(*attributes, "free");
 }
 
 std::string cursor_from_links(simdjson::dom::element links)
@@ -328,6 +352,10 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
     Track track;
     track.id = numeric_id(json::str(resource, "id"));
     track.artists = parse_artists(resource, included);
+    track.purchase_only = requires_purchase_to_stream(resource, included);
+    if (const auto provider = relationship_first(resource, "providers", included))
+        if (const auto attributes = json::field(*provider, "attributes"))
+            track.has_upload_provider = json::str(*attributes, "name") == "TIDAL Uploads";
 
     if (const auto attributes = json::field(resource, "attributes")) {
         track.title = json::str(*attributes, "title");
@@ -398,6 +426,7 @@ Album Album::from_v2(simdjson::dom::element resource, const IncludedMap &include
 {
     Album album;
     album.id = json::str(resource, "id");
+    album.purchase_only = requires_purchase_to_stream(resource, included);
 
     if (const auto attributes = json::field(resource, "attributes")) {
         album.title = json::str(*attributes, "title");
@@ -1381,16 +1410,27 @@ std::optional<DynamicModulesPage> parse_dynamic_modules_page(simdjson::dom::elem
     return page;
 }
 
-std::optional<std::string> parse_user_id(simdjson::dom::element root)
+std::optional<PurchasesPage> parse_purchases_page(simdjson::dom::element root)
 {
-    const auto data = json::field(root, "data");
+    const auto data = json::array(root, "data");
     if (!data)
         return std::nullopt;
 
-    std::string id = json::str(*data, "id");
-    if (id.empty())
-        return std::nullopt;
-    return id;
+    PurchasesPage page;
+    for (auto purchase : *data) {
+        const auto attributes = json::field(purchase, "attributes");
+        const auto relationships = json::field(purchase, "relationships");
+        if (!attributes || json::str(*attributes, "status") != "ACTIVE" || !relationships)
+            continue;
+        const auto subject = json::field(*relationships, "subject");
+        if (const auto entry = subject ? json::field(*subject, "data") : std::nullopt) {
+            auto id = json::str(*entry, "id");
+            if (!id.empty())
+                page.subject_ids.push_back(std::move(id));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
 }
 
 std::optional<ArtworkUpload> parse_artwork_upload(simdjson::dom::element root)

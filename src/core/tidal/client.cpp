@@ -18,6 +18,26 @@ namespace
 
 constexpr unsigned k_client_workers = 4;
 
+struct CurrentUser {
+    std::string id;
+    std::string country_code;
+};
+
+std::optional<CurrentUser> parse_current_user(simdjson::dom::element root)
+{
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+    auto id = json::str(*data, "id");
+    if (id.empty())
+        return std::nullopt;
+    const auto attributes = json::field(*data, "attributes");
+    auto country = attributes ? json::str(*attributes, "country") : std::string{};
+    if (country.size() != 2 || country.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") != std::string::npos)
+        country.clear();
+    return CurrentUser{std::move(id), std::move(country)};
+}
+
 std::int64_t retry_after_seconds(const cpr::Header &headers)
 {
     const auto entry = headers.find("Retry-After");
@@ -126,6 +146,26 @@ void TidalClient::authenticate(std::function<void(SessionRestore)> on_done)
             }
             post([on_done, result] { on_done(result); });
         });
+}
+
+void TidalClient::load_current_user(std::function<void(std::string)> on_id, std::function<void(Error)> on_error)
+{
+    const auto session = tokens_.session();
+    get_json<CurrentUser>(
+        routes::me_user(), {}, parse_current_user,
+        [this, session, on_id = std::move(on_id)](CurrentUser user) {
+            if (session != tokens_.session())
+                return;
+            country_code_ = std::move(user.country_code);
+            country_session_ = session;
+            on_id(std::move(user.id));
+        },
+        std::move(on_error));
+}
+
+std::string_view TidalClient::country_code() const
+{
+    return country_session_ == tokens_.session() ? std::string_view{country_code_} : std::string_view{};
 }
 
 TidalClient::Fetched TidalClient::fetch(cpr::Session &session, const Route &route,

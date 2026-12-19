@@ -73,10 +73,11 @@ export component SongRow inherits Clickable {
     animate animated-background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.number + ". " + root.title-text
-        + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
-        + (root.song.track.is-video ? ", video" : "")
+    accessible-label: root.number + ". " + (root.song.track.artists[0].name == ""
+        ? root.title-text : @tr("{0} by {1}", root.title-text, root.song.track.artists[0].name))
+        + (root.song.track.is-video ? ", " + @tr("Video") : "")
         + (root.song.track.is-explicit ? ", " + @tr("Explicit") : "")
+        + (root.song.track.purchase-only ? ", " + @tr("Purchase required") : "")
         + ", " + Format.track-duration(root.song.track.duration)
         + (root.show-track-analysis && root.song.track.bpm > 0 ? ", " + @tr("{0} BPM", root.song.track.bpm) : "")
         + (root.show-track-analysis && root.key-label != "" ? ", " + @tr("Key: {0}", root.key-label) : "");
@@ -169,11 +170,17 @@ export component SongRow inherits Clickable {
                 badge-color: Theme.text-tertiary;
             }
 
-            if root.song.track.is-uploaded: Badge {
+            if root.song.track.show-upload-badge: Badge {
                 icon-commands: Icons.uploaded-badge;
                 icon-viewbox-w: 640;
                 icon-viewbox-h: 640;
                 badge-color: Theme.text-tertiary;
+            }
+
+            if root.song.track.purchase-only: Badge {
+                icon-commands: Icons.purchase;
+                icon-viewbox-w: 640;
+                icon-viewbox-h: 640;
             }
         }
 

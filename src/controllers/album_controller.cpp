@@ -7,6 +7,7 @@
 #include "core/tidal/routes.h"
 
 #include <chrono>
+#include <charconv>
 #include <cstddef>
 #include <cstdio>
 #include <memory>
@@ -61,17 +62,25 @@ void AlbumController::open(std::string_view album_id)
     view.set_album_id(slint::SharedString{album_id});
     view.set_share_url(slint::SharedString{"https://tidal.com/album/" + std::string(album_id)});
     view.set_loading(true);
+    album_purchase_only_ = false;
+    album_owned_ = false;
+    purchases_requested_ = false;
+    owned_tracks_.clear();
 
     tidal::Params params = {
-        {"include", "items,items.artists,items.albums,artists,coverArt,providers"},
+        {"include", "items,items.artists,items.albums,artists,coverArt,providers,usageRules,"
+                    "items.usageRules,items.providers"},
     };
+    std::string country_code{client_.country_code()};
+    if (!country_code.empty())
+        params.emplace_back("countryCode", country_code);
 
     client_.get_json<tidal::AlbumDetail>(
         tidal::routes::album(album_id), std::move(params), tidal::parse_album_detail,
-        [this, generation](tidal::AlbumDetail detail) {
+        [this, generation, country_code = std::move(country_code)](tidal::AlbumDetail detail) mutable {
             if (generation != generation_)
                 return;
-            apply_detail(std::move(detail), generation);
+            apply_detail(std::move(detail), generation, std::move(country_code));
         },
         [this, generation](tidal::Error error) {
             if (generation != generation_)
@@ -87,6 +96,7 @@ void AlbumController::open(std::string_view album_id)
 void AlbumController::clear()
 {
     ++generation_;
+    owned_tracks_.clear();
     auto &view = window_->global<AlbumView>();
     view.invoke_clear();
     view.set_loading(false);
@@ -95,9 +105,10 @@ void AlbumController::clear()
     view.set_share_url(slint::SharedString{});
 }
 
-void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t generation)
+void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t generation, std::string country_code)
 {
     auto &view = window_->global<AlbumView>();
+    album_purchase_only_ = detail.album.purchase_only;
 
     int total_duration = detail.album.duration;
     if (total_duration <= 0)
@@ -146,11 +157,12 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     view.set_songs(songs_model);
     view.set_loading(false);
     view.set_error(slint::SharedString{});
+    update_playback_actions(generation);
 
     if (!detail.next_cursor.empty()) {
         const std::string album_id = detail.album.id;
         std::string cursor = std::move(detail.next_cursor);
-        fetch_tracks_page(album_id, generation, std::move(cursor), std::move(songs_model));
+        fetch_tracks_page(album_id, generation, std::move(cursor), std::move(songs_model), std::move(country_code));
     }
 
     view.set_shelves_loading(true);
@@ -159,17 +171,19 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
 
 void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64_t generation,
                                         std::string cursor,
-                                        std::shared_ptr<slint::VectorModel<Song>> model)
+                                        std::shared_ptr<slint::VectorModel<Song>> model, std::string country_code)
 {
     tidal::Params params = {
-        {"include", "items,items.artists,items.albums,items.albums.coverArt"},
+        {"include", "items,items.artists,items.albums,items.albums.coverArt,items.usageRules,items.providers"},
     };
+    if (!country_code.empty())
+        params.emplace_back("countryCode", country_code);
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::album_items(album_id), std::move(params), tidal::parse_playlist_items,
-        [this, album_id, generation, model](tidal::PlaylistItemsPage page) {
+        [this, album_id, generation, model, country_code = std::move(country_code)](tidal::PlaylistItemsPage page) mutable {
             if (generation != generation_)
                 return;
 
@@ -185,9 +199,75 @@ void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64
                 current_disc = track.disc_number;
                 model->push_back(std::move(song));
             }
+            update_playback_actions(generation);
 
-            if (!page.tracks.empty() && !page.next_cursor.empty())
-                fetch_tracks_page(album_id, generation, std::move(page.next_cursor), model);
+            if (!page.next_cursor.empty())
+                fetch_tracks_page(album_id, generation, std::move(page.next_cursor), model, std::move(country_code));
+        },
+        [](tidal::Error) {});
+}
+
+void AlbumController::update_playback_actions(std::uint64_t generation)
+{
+    const auto &view = window_->global<AlbumView>();
+    const auto songs = song_vector_model(view.get_songs());
+    if (!songs)
+        return;
+
+    int first_playable = -1;
+    int first_paid = -1;
+    bool has_paid = album_purchase_only_;
+    for (std::size_t i = 0; i < songs->row_count(); ++i) {
+        auto song = *songs->row_data(i);
+        if (song.track.purchase_only) {
+            has_paid = true;
+            if (album_owned_ || owned_tracks_.contains(song.track.id)) {
+                song.track.purchase_only = false;
+                songs->set_row_data(i, song);
+            }
+        }
+        if (song.track.purchase_only && first_paid < 0)
+            first_paid = static_cast<int>(i);
+        if (!song.track.purchase_only && first_playable < 0)
+            first_playable = static_cast<int>(i);
+    }
+    view.set_play_index(first_playable >= 0 ? first_playable : first_paid);
+    view.set_can_shuffle(first_playable >= 0);
+    view.set_show_tidal_listing(!album_owned_ && (album_purchase_only_ || first_paid >= 0));
+    if (has_paid && !purchases_requested_) {
+        purchases_requested_ = true;
+        fetch_purchases(true, generation);
+        fetch_purchases(false, generation);
+    }
+}
+
+void AlbumController::fetch_purchases(bool albums, std::uint64_t generation, std::string cursor)
+{
+    tidal::Params params{{"filter[owners.id]", "me"}, {"filter[subject.type]", albums ? "albums" : "tracks"},
+                         {"includeLinkage", "subject"}};
+    if (!cursor.empty())
+        params.emplace_back("page[cursor]", cursor);
+    client_.get_json<tidal::PurchasesPage>(
+        tidal::routes::purchases(), std::move(params), tidal::parse_purchases_page,
+        [this, albums, generation, cursor = std::move(cursor)](tidal::PurchasesPage page) {
+            if (generation != generation_)
+                return;
+            const auto album_id = window_->global<AlbumView>().get_album_id();
+            for (const auto &id : page.subject_ids) {
+                if (albums) {
+                    if (std::string_view{album_id} == id)
+                        album_owned_ = true;
+                } else {
+                    int track_id{};
+                    const auto end = id.data() + id.size();
+                    const auto [last, error] = std::from_chars(id.data(), end, track_id);
+                    if (error == std::errc{} && last == end && track_id > 0)
+                        owned_tracks_.insert(track_id);
+                }
+            }
+            update_playback_actions(generation);
+            if (!page.next_cursor.empty() && page.next_cursor != cursor)
+                fetch_purchases(albums, generation, std::move(page.next_cursor));
         },
         [](tidal::Error) {});
 }
