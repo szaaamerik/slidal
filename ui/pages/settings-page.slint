@@ -422,6 +422,15 @@ export component SettingsPage inherits PageSurface {
                     checked: SettingsView.hardware-acceleration;
                     toggled(enabled) => { SettingsView.hardware-acceleration-changed(enabled); }
                 }
+
+                if SettingsView.close-to-tray-available : SettingsToggle {
+                    title: @tr("Close to tray");
+                    description: @tr("Keep Slidal running in the system tray when you close the window");
+                    icon: Icons.desktop;
+                    icon-viewbox: 640;
+                    checked: SettingsView.close-to-tray;
+                    toggled(enabled) => { SettingsView.close-to-tray-changed(enabled); }
+                }
             }
 
             SettingsSection {

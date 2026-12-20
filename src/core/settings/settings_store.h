@@ -59,6 +59,7 @@ struct Settings {
     int window_height{0};
     bool autoplay{true};
     bool hardware_acceleration{true};
+    bool close_to_tray{false};
     bool show_track_analysis{false};
     bool alphanumeric_keys{false};
     std::string language{"en"};
@@ -90,6 +91,7 @@ class SettingsStore
     void set_bit_perfect(bool enabled, bool strict);
     void set_audio_output(std::string_view output);
     void set_hardware_acceleration(bool enabled);
+    void set_close_to_tray(bool enabled);
     void set_show_track_analysis(bool enabled);
     void set_alphanumeric_keys(bool enabled);
     void set_window_maximized(bool maximized);

@@ -58,4 +58,7 @@ export global SettingsView {
     in property <bool> launch-at-login-pending: false;
     in property <bool> launch-at-login-failed: false;
     callback launch-at-login-changed(bool);
+    in property <bool> close-to-tray-available;
+    in property <bool> close-to-tray;
+    callback close-to-tray-changed(bool);
 }

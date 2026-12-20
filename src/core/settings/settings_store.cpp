@@ -219,6 +219,7 @@ void SettingsStore::load()
         settings_.autoplay = autoplay != 0;
 
     settings_.hardware_acceleration = tidal::json::integer(root, "hardware_acceleration", 1) != 0;
+    settings_.close_to_tray = tidal::json::integer(root, "close_to_tray", 0) != 0;
 
     settings_.show_track_analysis = tidal::json::boolean(root, "show_track_analysis");
     settings_.alphanumeric_keys = tidal::json::boolean(root, "alphanumeric_keys");
@@ -292,6 +293,7 @@ void SettingsStore::save() const
         w.kv("bit_perfect", settings_.bit_perfect ? 1 : 0);
         w.kv("bit_perfect_strict", settings_.bit_perfect_strict ? 1 : 0);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
+        w.kv("close_to_tray", settings_.close_to_tray ? 1 : 0);
         if (settings_.window_geometry_valid()) {
             w.kv("window_x", settings_.window_x);
             w.kv("window_y", settings_.window_y);
@@ -421,6 +423,14 @@ void SettingsStore::set_hardware_acceleration(bool enabled)
     if (enabled == settings_.hardware_acceleration)
         return;
     settings_.hardware_acceleration = enabled;
+    save();
+}
+
+void SettingsStore::set_close_to_tray(bool enabled)
+{
+    if (enabled == settings_.close_to_tray)
+        return;
+    settings_.close_to_tray = enabled;
     save();
 }
 

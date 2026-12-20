@@ -45,6 +45,7 @@ class AppWindowController
     AppWindowController &operator=(const AppWindowController &) = delete;
 
     [[nodiscard]] bool is_primary() const { return instance_guard_.is_primary(); }
+    void run();
 
   private:
     struct NavEntry {

@@ -26,7 +26,7 @@ int run_app(std::vector<std::string> args)
 #ifdef __linux__
         slidal::autostart::repair_appimage_registration();
 #endif
-        ui->run();
+        logic.run();
     }
     return 0;
 }

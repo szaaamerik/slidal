@@ -158,7 +158,7 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(slidal PRIVATE src/core/autostart_linux.cpp src/core/clipboard_linux.cpp src/core/app_paths_linux.cpp src/core/text_collation_linux.cpp src/core/webview_runtime_linux.cpp src/core/single_instance_linux.cpp
         src/core/power/power_monitor_linux.cpp src/core/audio/default_device_monitor_linux.cpp
         src/core/video/video_engine_linux.cpp src/core/file_picker_linux.cpp src/core/portal_request.cpp
-        src/core/media/media_controls_linux.cpp)
+        src/core/media/media_controls_linux.cpp src/core/tray_host_linux.cpp)
     target_link_libraries(slidal PRIVATE slidal_clipboard_bridge PkgConfig::SLIDAL_GLIB PkgConfig::SLIDAL_GIO PkgConfig::SLIDAL_WEBVIEW)
     if (SLIDAL_PULSE_FOUND)
         target_compile_definitions(slidal PRIVATE SLIDAL_HAVE_PULSE)

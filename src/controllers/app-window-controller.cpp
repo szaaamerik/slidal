@@ -15,6 +15,10 @@
 #include "core/tidal/url_policy.h"
 #include "core/webview_runtime.h"
 
+#ifdef __linux__
+#include "core/tray_host_linux.h"
+#endif
+
 #include <ada.h>
 #include "core/tidal/share_link.h"
 #include <saucer/smartview.hpp>
@@ -266,6 +270,40 @@ void AppWindowController::activate_window()
 #endif
 }
 
+void AppWindowController::run()
+{
+    auto tray = AppTray::create();
+    tray->on_open_requested([this] { activate_window(); });
+    tray->on_quit_requested([this] {
+        if (window_->window().is_visible())
+            save_window_geometry();
+        slint::quit_event_loop();
+    });
+
+    const auto &view = window_->global<SettingsView>();
+#ifdef __linux__
+    view.set_close_to_tray_available(has_tray_host());
+#else
+    view.set_close_to_tray_available(true);
+#endif
+    auto apply_close_to_tray = [this, weak_tray = slint::ComponentWeakHandle(tray)](bool enabled) {
+        settings_store_.set_close_to_tray(enabled);
+        const auto &view = window_->global<SettingsView>();
+        view.set_close_to_tray(enabled);
+        if (auto tray = weak_tray.lock()) {
+            if (enabled && view.get_close_to_tray_available())
+                (*tray)->show();
+            else
+                (*tray)->hide();
+        }
+    };
+    apply_close_to_tray(settings_store_.get().close_to_tray);
+    view.on_close_to_tray_changed(std::move(apply_close_to_tray));
+
+    window_->show();
+    slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
+}
+
 void AppWindowController::restore_window_geometry()
 {
     const Settings &settings = settings_store_.get();
@@ -347,7 +385,14 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->window().on_close_requested(
         [this] {
             save_window_geometry();
-            slint::quit_event_loop();
+            bool hide_to_tray = settings_store_.get().close_to_tray;
+#ifdef __linux__
+            hide_to_tray = hide_to_tray
+                && window_->global<SettingsView>().get_close_to_tray_available()
+                && has_tray_host();
+#endif
+            if (!hide_to_tray)
+                slint::quit_event_loop();
             return slint::CloseRequestResponse::HideWindow;
         });
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });

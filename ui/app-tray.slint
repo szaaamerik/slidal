@@ -1,0 +1,21 @@
+export component AppTray inherits SystemTrayIcon {
+    icon: @image-url("../resources/slidal.png");
+    tooltip: "Slidal";
+    visible: false;
+
+    callback open-requested();
+    callback quit-requested();
+
+    clicked => { root.open-requested(); }
+
+    Menu {
+        MenuItem {
+            title: @tr("Open Slidal");
+            activated => { root.open-requested(); }
+        }
+        MenuItem {
+            title: @tr("Quit");
+            activated => { root.quit-requested(); }
+        }
+    }
+}
