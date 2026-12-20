@@ -378,7 +378,9 @@ export component SettingsPage inherits PageSurface {
         height: 100%;
         bottom-inset: Layout.page-bottom-inset;
 
-        VerticalLayout {
+        settings-column := VerticalLayout {
+            private property <length> section-width: min(self.width, Theme.settings-content-max-width);
+            cross-axis-alignment: start;
             spacing: Theme.spacing-xl;
 
             Text {
@@ -390,6 +392,7 @@ export component SettingsPage inherits PageSurface {
             }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("General");
 
                 SettingsComboBox {
@@ -434,6 +437,7 @@ export component SettingsPage inherits PageSurface {
             }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("Interface");
 
                 SettingsToggle {
@@ -456,11 +460,16 @@ export component SettingsPage inherits PageSurface {
                 }
             }
 
-            AudioQualitySettings { }
+            AudioQualitySettings {
+                width: settings-column.section-width;
+            }
 
-            ConnectSettings { }
+            ConnectSettings {
+                width: settings-column.section-width;
+            }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("Integrations");
 
                 SettingsButton {
@@ -492,6 +501,7 @@ export component SettingsPage inherits PageSurface {
             }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("Playback");
 
                 audio-output-action := SettingsAction {
@@ -584,6 +594,7 @@ export component SettingsPage inherits PageSurface {
             }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("Video");
 
                 SettingsOption {
@@ -620,9 +631,12 @@ export component SettingsPage inherits PageSurface {
                 }
             }
 
-            ThemeSettings { }
+            ThemeSettings {
+                width: settings-column.width;
+            }
 
             SettingsSection {
+                width: settings-column.section-width;
                 title: @tr("App info and storage");
 
                 SettingsAction {
