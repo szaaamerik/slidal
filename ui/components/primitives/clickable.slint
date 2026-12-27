@@ -10,6 +10,7 @@ export component Clickable inherits Rectangle {
     callback pointer-event(PointerEvent);
 
     in property <bool> interactive: true;
+    in property <bool> pointer-enabled: root.interactive;
 
     out property <bool> has-hover: touch.has-hover;
     out property <bool> is-pressed: touch.pressed;
@@ -34,7 +35,7 @@ export component Clickable inherits Rectangle {
         }
 
         touch := TouchArea {
-            enabled: root.interactive;
+            enabled: root.pointer-enabled;
             mouse-cursor: pointer;
             clicked => {
                 fs.focus();
