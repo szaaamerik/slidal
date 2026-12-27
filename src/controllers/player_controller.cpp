@@ -8,7 +8,6 @@
 #include "player/kawarp.h"
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <unordered_set>
 
 namespace slidal
@@ -39,13 +38,6 @@ std::string title_line(const Track &track)
     if (!version.empty())
         title += " (" + version + ")";
     return title;
-}
-
-float perceptual_volume(int percent)
-{
-    if (percent <= 0)
-        return 0.0f;
-    return std::pow(10.0f, (std::min(percent, 100) - 100) * 0.03f);
 }
 
 } // namespace
@@ -95,7 +87,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         audio::DefaultDeviceMonitor::create([this](bool default_changed) { engine_.refresh_outputs(default_changed); });
 
     auto &player = window_->global<Player>();
-    player.set_volume(volume_);
+    player.set_volume(audio::displayed_volume(volume_));
     player.set_is_muted(muted_);
 
     player.on_play_context([this](std::shared_ptr<slint::Model<Song>> songs, int index, const PlayContext &context) {
@@ -157,7 +149,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     });
     player.on_volume_changed([this](int volume) {
         if (!set_player_volume(volume))
-            window_->global<Player>().set_volume(volume_);
+            window_->global<Player>().set_volume(audio::displayed_volume(volume_));
     });
     player.on_share_track([this](int track_id, bool is_video) {
         if (track_id == 0)
@@ -225,7 +217,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         model_.sync_history_model();
     });
 
-    engine_.set_volume(perceptual_volume(volume_));
+    engine_.set_volume(gain());
     engine_.set_direct_output(settings_.get().bit_perfect, settings_.get().bit_perfect_strict);
     progress_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(250), [this] { tick(); });
 }
@@ -320,11 +312,21 @@ bool PlayerController::set_player_volume(int volume, bool unmute)
         window_->global<Player>().set_is_muted(false);
     }
     volume_ = std::clamp(volume, 0, 100);
-    window_->global<Player>().set_volume(volume_);
     apply_player_volume();
     settings_timer_.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(400),
                           [this] { settings_.set_volume(volume_); });
     return true;
+}
+
+void PlayerController::set_volume_curve(audio::VolumeCurve curve)
+{
+    const auto previous = settings_.get().volume_curve;
+    if (curve == previous)
+        return;
+    volume_ = audio::volume_from_gain(audio::gain_from_volume(volume_, previous), curve);
+    settings_timer_.stop();
+    settings_.set_volume_curve(curve, volume_);
+    publish_volume();
 }
 
 void PlayerController::set_player_muted(bool muted)
@@ -336,7 +338,9 @@ void PlayerController::set_player_muted(bool muted)
 
 float PlayerController::gain() const
 {
-    return muted_ ? 0.0f : perceptual_volume(volume_);
+    if (muted_)
+        return 0.0f;
+    return static_cast<float>(audio::gain_from_volume(volume_, settings_.get().volume_curve));
 }
 
 void PlayerController::update_now_playing_cover(const Track &track)
@@ -469,7 +473,13 @@ void PlayerController::apply_player_volume()
     if (video_.active())
         video_.set_volume(gain);
     engine_.set_volume(gain);
-    media_.set_volume(muted_ ? 0.0 : volume_ / 100.0);
+    publish_volume();
+}
+
+void PlayerController::publish_volume()
+{
+    window_->global<Player>().set_volume(audio::displayed_volume(volume_));
+    media_.set_volume(volume_level());
     if (status_sink_)
         status_sink_(this->status());
 }
@@ -545,7 +555,7 @@ playback::PlaybackStatus PlayerController::status() const
     } else if (!media_stopped_ && has_current()) {
         result = video_.active() ? video_.status() : audio_.status();
     }
-    result.volume = static_cast<std::uint8_t>(volume_);
+    result.volume = static_cast<std::uint8_t>(audio::displayed_volume(volume_));
     result.muted = muted_;
     return result;
 }

@@ -238,6 +238,12 @@ msgstr "Autorzy i licencje na GitHubie"
 msgid "GitHub repository"
 msgstr "Repozytorium na GitHubie"
 
+msgid "Linear volume"
+msgstr "Liniowa głośność"
+
+msgid "Use TIDAL's linear volume instead of the perceptual curve"
+msgstr "Użyj liniowej głośności jak w TIDAL zamiast krzywej percepcyjnej"
+
 msgid "Volume normalization"
 msgstr "Normalizacja głośności"
 

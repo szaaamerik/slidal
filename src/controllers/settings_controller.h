@@ -30,6 +30,7 @@ class SettingsController
     void set_normalization_mode(NormalizationMode mode);
     void set_normalization_target(float target);
     void set_autoplay(bool enabled);
+    void set_linear_volume(bool enabled);
     void set_hardware_acceleration(bool enabled);
     void set_launch_at_login(bool enabled);
     void set_theme_kind(ThemeKind kind);

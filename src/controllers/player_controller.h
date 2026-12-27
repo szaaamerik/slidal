@@ -47,7 +47,7 @@ class PlayerController
     bool remote() const { return remote_.has_value(); }
     bool stopped() const { return media_stopped_; }
     bool volume_available() const { return video_.active() || !engine_.direct_active(); }
-    double volume_gain() const { return muted_ ? 0.0 : volume_ / 100.0; }
+    double volume_level() const { return muted_ ? 0.0 : audio::displayed_volume(volume_) / 100.0; }
     const PlaybackQueue &queue() const { return queue_; }
     std::uint64_t track_revision() const { return track_revision_; }
     playback::PlaybackStatus status() const;
@@ -80,12 +80,14 @@ class PlayerController
     void skip_forward();
     void set_player_muted(bool muted);
     bool set_player_volume(int volume, bool unmute = false);
+    void set_volume_curve(audio::VolumeCurve curve);
     void seek_playback(std::uint64_t target_ms);
     [[nodiscard]] bool has_current() const;
     [[nodiscard]] Track current_track() const;
 
   private:
     void apply_player_volume();
+    void publish_volume();
 
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
                       const PlayContext &context);
@@ -152,7 +154,7 @@ class PlayerController
     slint::Timer motion_timeout_;
     slint::Timer progress_timer_;
     slint::Timer settings_timer_;
-    int volume_{70};
+    double volume_{70.0};
     bool muted_{false};
     std::uint64_t generation_{0};
     std::function<void(std::int64_t)> position_sink_;

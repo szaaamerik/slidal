@@ -87,7 +87,7 @@ void SystemMediaController::ensure_media_controls()
     };
     media_controls_ = media::MediaControls::create(nullptr, sink);
     if (media_controls_)
-        media_controls_->set_volume(player_.volume_gain());
+        media_controls_->set_volume(player_.volume_level());
 #endif
 }
 

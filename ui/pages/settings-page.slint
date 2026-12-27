@@ -537,6 +537,15 @@ export component SettingsPage inherits PageSurface {
                     toggled(enabled) => { SettingsView.autoplay-changed(enabled); }
                 }
 
+                SettingsToggle {
+                    title: @tr("Linear volume");
+                    description: @tr("Use TIDAL's linear volume instead of the perceptual curve");
+                    icon: Icons.volume;
+                    icon-viewbox: 640;
+                    checked: SettingsView.linear-volume;
+                    toggled(enabled) => { SettingsView.linear-volume-changed(enabled); }
+                }
+
                 SettingsComboBox {
                     private property <[{
                         mode: NormalizationMode,

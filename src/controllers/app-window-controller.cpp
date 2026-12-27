@@ -846,6 +846,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<SettingsView>().on_autoplay_changed(
         [this](bool enabled) { settings_.set_autoplay(enabled); });
 
+    window_->global<SettingsView>().on_linear_volume_changed(
+        [this](bool enabled) { settings_.set_linear_volume(enabled); });
+
     window_->global<SettingsView>().on_hardware_acceleration_changed(
         [this](bool enabled) { settings_.set_hardware_acceleration(enabled); });
 

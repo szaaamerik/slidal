@@ -410,6 +410,12 @@ void SettingsController::set_autoplay(bool enabled)
     publish();
 }
 
+void SettingsController::set_linear_volume(bool enabled)
+{
+    player_.set_volume_curve(enabled ? audio::VolumeCurve::linear : audio::VolumeCurve::perceptual);
+    publish();
+}
+
 void SettingsController::set_hardware_acceleration(bool enabled)
 {
     settings_.set_hardware_acceleration(enabled);
@@ -495,6 +501,8 @@ void SettingsController::publish()
     window_->global<SettingsView>().set_normalization_target(
         settings_.get().normalization_target);
     window_->global<SettingsView>().set_autoplay(settings_.get().autoplay);
+    window_->global<SettingsView>().set_linear_volume(
+        settings_.get().volume_curve == audio::VolumeCurve::linear);
     window_->global<SettingsView>().set_hardware_acceleration(settings_.get().hardware_acceleration);
     window_->global<SettingsView>().set_launch_at_login(autostart::enabled());
 }

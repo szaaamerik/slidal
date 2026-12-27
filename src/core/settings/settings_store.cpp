@@ -198,9 +198,11 @@ void SettingsStore::load()
         }
     }
 
-    const auto volume = tidal::json::integer(root, "volume", -1);
-    if (volume >= 0 && volume <= 100)
-        settings_.volume = static_cast<int>(volume);
+    const auto volume = tidal::json::real(root, "volume", -1.0);
+    if (volume >= 0.0 && volume <= 100.0)
+        settings_.volume = volume;
+    if (tidal::json::boolean(root, "linear_volume"))
+        settings_.volume_curve = audio::VolumeCurve::linear;
 
     const auto theme_kind = tidal::json::str(root, "theme_kind");
     if (const auto parsed = parse_theme_id(theme_kind))
@@ -278,6 +280,7 @@ void SettingsStore::save() const
             }
         });
         w.kv("volume", settings_.volume);
+        w.kv("linear_volume", settings_.volume_curve == audio::VolumeCurve::linear);
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
         w.kv("window_maximized", settings_.window_maximized ? 1 : 0);
@@ -361,10 +364,16 @@ void SettingsStore::set_equalizer(const audio::EqSettings &equalizer)
     save();
 }
 
-void SettingsStore::set_volume(int volume)
+void SettingsStore::set_volume(double volume)
 {
-    if (volume < 0 || volume > 100 || volume == settings_.volume)
+    set_volume_curve(settings_.volume_curve, volume);
+}
+
+void SettingsStore::set_volume_curve(audio::VolumeCurve curve, double volume)
+{
+    if (volume < 0.0 || volume > 100.0 || (curve == settings_.volume_curve && volume == settings_.volume))
         return;
+    settings_.volume_curve = curve;
     settings_.volume = volume;
     save();
 }
