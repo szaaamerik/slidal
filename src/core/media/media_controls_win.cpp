@@ -1,4 +1,5 @@
 #include "core/media/media_controls.h"
+#include "core/media/taskbar_toolbar_win.h"
 
 #include <windows.h>
 #include <systemmediatransportcontrolsinterop.h>
@@ -26,7 +27,7 @@ using namespace std::chrono_literals;
 class MediaControlsWin : public MediaControls
 {
   public:
-    MediaControlsWin(HWND window, const MediaControlsSink &sink) : sink_(sink)
+    MediaControlsWin(HWND window, const MediaControlsSink &sink) : sink_(sink), toolbar_(window, sink)
     {
         const auto factory = winrt::get_activation_factory<SystemMediaTransportControls>();
         const winrt::com_ptr<::ISystemMediaTransportControlsInterop> interop =
@@ -109,6 +110,7 @@ class MediaControlsWin : public MediaControls
 
     void set_status(PlaybackStatus status) override
     {
+        toolbar_.set_playing(status == PlaybackStatus::playing);
         switch (status) {
         case PlaybackStatus::playing:
             smtc_.PlaybackStatus(MediaPlaybackStatus::Playing);
@@ -168,6 +170,7 @@ class MediaControlsWin : public MediaControls
     }
 
     MediaControlsSink sink_;
+    TaskbarToolbar toolbar_;
     SystemMediaTransportControls smtc_{nullptr};
     winrt::event_token button_token_{};
     winrt::event_token seek_token_{};
