@@ -25,7 +25,7 @@ class AlbumController
 
     void open(std::string_view album_id);
     void clear();
-    void set_track_favorite(int track_id, bool favorite);
+    void set_track_favorite(int track_id, bool favorite, bool is_video = false);
     void set_album_favorite(const std::string &album_id, bool favorite);
     void refresh_favorites(tidal::fav_kind kind);
 
@@ -33,6 +33,7 @@ class AlbumController
     void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation, std::string country_code);
     void fetch_tracks_page(const std::string &album_id, std::uint64_t generation, std::string cursor,
                            std::shared_ptr<slint::VectorModel<Song>> model, std::string country_code);
+    void insert_items(slint::VectorModel<Song> &model, const std::vector<tidal::Track> &tracks);
     void update_playback_actions(std::uint64_t generation);
     void fetch_purchases(bool albums, std::uint64_t generation, std::string cursor = {});
     void load_shelves(const std::string &album_id, std::uint64_t generation);
@@ -51,6 +52,7 @@ class AlbumController
     CoverLoader &covers_;
     slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
+    int album_item_count_{};
     bool album_purchase_only_{};
     bool album_owned_{};
     bool purchases_requested_{};

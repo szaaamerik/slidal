@@ -451,8 +451,13 @@ void LibraryController::publish_playlist_songs()
     playlist_sorted_ = std::make_shared<slint::SortModel<Song>>(
         playlist_songs_, song_comparator(playlist_sort_));
 
+    int video_count = 0;
+    for (std::size_t row = 0; row < playlist_songs_->row_count(); ++row)
+        video_count += playlist_songs_->row_data(row)->track.is_video;
+
     auto &view = window_->global<PlaylistView>();
     view.set_songs(playlist_sorted_);
+    view.set_video_count(video_count);
     view.set_sort_column(playlist_sort_->column);
     view.set_sort_ascending(playlist_sort_->ascending);
 }
@@ -477,9 +482,12 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
                 return;
 
             const std::size_t first_row = model->row_count();
+            auto &view = window_->global<PlaylistView>();
+            int video_count = view.get_video_count();
             if (accumulated && first_row + page.tracks.size() > max_cached_rows)
                 accumulated.reset();
             for (const auto &track : page.tracks) {
+                video_count += track.is_video;
                 Song song = to_song(track);
                 song.order = static_cast<int>(model->row_count());
                 if (accumulated)
@@ -491,7 +499,7 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
             }
             attach_covers(model, first_row, generation);
 
-            auto &view = window_->global<PlaylistView>();
+            view.set_video_count(video_count);
             view.set_loading(false);
 
             if (!page.next_cursor.empty()) {

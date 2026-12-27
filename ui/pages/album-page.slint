@@ -30,6 +30,11 @@ export component AlbumPage inherits PageSurface {
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
         @tr("{n} track" | "{n} tracks" % AlbumView.track-count);
+    private property <string> video-label:
+        @tr("{n} video" | "{n} videos" % AlbumView.video-count);
+    private property <string> item-label: AlbumView.video-count == 0 ? root.track-label
+        : AlbumView.track-count == 0 ? root.video-label
+        : root.track-label + " · " + root.video-label;
     private property <string> type-label:
         AlbumView.album-type != "" && AlbumView.album-type != "ALBUM"
         ? (AlbumView.album-type == "SINGLE" ? @tr("Single") : (AlbumView.album-type == "EP" ? @tr("EP") : AlbumView.album-type))
@@ -44,7 +49,7 @@ export component AlbumPage inherits PageSurface {
             eyebrow: root.type-label;
             eyebrow-badge: AlbumView.future-release-date == "" ? "" : @tr("Out {0}", AlbumView.future-release-date);
             is-explicit: AlbumView.is-explicit;
-            title: AlbumView.version == "" ? AlbumView.title : AlbumView.title + " (" + AlbumView.version + ")";
+            title: AlbumView.title;
 
             if AlbumView.artists.length > 0: ArtistLinks {
                 artists: AlbumView.artists;
@@ -59,7 +64,7 @@ export component AlbumPage inherits PageSurface {
                 spacing: Theme.spacing-xs;
 
                 Text {
-                    text: root.track-label;
+                    text: root.item-label;
                     font-size: Theme.small-size;
                     color: Theme.text-secondary;
                     vertical-alignment: center;
@@ -180,7 +185,11 @@ export component AlbumPage inherits PageSurface {
             }
 
             toggle-favorite(index) => {
-                Library.toggle-track-favorite(AlbumView.songs[index].track.id);
+                if AlbumView.songs[index].track.is-video {
+                    Library.toggle-video-favorite(AlbumView.songs[index].track.id);
+                } else {
+                    Library.toggle-track-favorite(AlbumView.songs[index].track.id);
+                }
             }
 
             open-artist(artist) => {
@@ -205,7 +214,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             Text {
-                text: (@tr("{n} track" | "{n} tracks" % AlbumView.track-count)) + " · " + Format.total-duration(AlbumView.duration-seconds);
+                text: root.item-label + " · " + Format.total-duration(AlbumView.duration-seconds);
                 font-size: Theme.caption-size;
                 color: Theme.text-tertiary;
                 accessible-role: none;

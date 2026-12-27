@@ -748,6 +748,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 break;
             case tidal::fav_kind::artist:
                 artists_.set_following(id, favorite);
+                albums_.set_track_favorite(*track_id, favorite, true);
                 break;
             case tidal::fav_kind::playlist:
                 library_.set_playlist_favorite(id, favorite);
@@ -770,12 +771,12 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 radio_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::album:
-                albums_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::artist:
                 artists_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::playlist:
+                albums_.refresh_favorites(kind);
                 library_.refresh_favorites(kind);
                 radio_.refresh_favorites(kind);
                 break;

@@ -4,11 +4,11 @@ export global AlbumView {
     in-out property <string> album-id;
     in-out property <string> share-url;
     in-out property <string> title;
-    in-out property <string> version;
     in-out property <string> album-type;
     in-out property <[ArtistRef]> artists;
     in-out property <image> cover;
     in-out property <int> track-count;
+    in-out property <int> video-count;
     in-out property <int> linked-track-id;
     in-out property <int> duration-seconds;
     in-out property <int> disc-count: 1;
@@ -32,11 +32,11 @@ export global AlbumView {
         share-url = "";
         title = "";
         is-explicit = false;
-        version = "";
         album-type = "";
         artists = [];
         cover = @image-url("");
         track-count = 0;
+        video-count = 0;
         linked-track-id = 0;
         duration-seconds = 0;
         disc-count = 1;

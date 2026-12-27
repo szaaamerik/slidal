@@ -43,8 +43,13 @@ export component PlaylistPage inherits PageSurface {
     callback retry;
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
-    private property <string> track-count-text:
-        @tr("{n} track" | "{n} tracks" % PlaylistView.songs.length);
+    private property <string> track-label:
+        @tr("{n} track" | "{n} tracks" % PlaylistView.track-count);
+    private property <string> video-label:
+        @tr("{n} video" | "{n} videos" % PlaylistView.video-count);
+    private property <string> item-label: PlaylistView.video-count == 0 ? root.track-label
+        : PlaylistView.track-count == 0 ? root.video-label
+        : root.track-label + " · " + root.video-label;
 
     page := VerticalLayout {
         x: 0;
@@ -137,7 +142,7 @@ export component PlaylistPage inherits PageSurface {
                 spacing: Theme.spacing-xs;
 
                 Text {
-                    text: root.track-count-text;
+                    text: root.item-label;
                     font-size: Theme.small-size;
                     color: Theme.text-secondary;
                     vertical-alignment: center;

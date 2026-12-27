@@ -1757,3 +1757,9 @@ msgstr "Poziomy pasek przewijania"
 
 msgid "Vertical scrollbar"
 msgstr "Pionowy pasek przewijania"
+
+msgid "{n} video"
+msgid_plural "{n} videos"
+msgstr[0] "{n} film"
+msgstr[1] "{n} filmy"
+msgstr[2] "{n} filmów"

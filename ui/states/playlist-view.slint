@@ -12,6 +12,8 @@ export global PlaylistView {
     in-out property <image> cover;
     in-out property <string> cover-url;
     in-out property <[Song]> songs;
+    in-out property <int> video-count;
+    out property <int> track-count: songs.length - video-count;
     in-out property <[CollaboratorRef]> collaborators;
     in-out property <[CollaboratorRef]> collaborator-avatars;
     in-out property <bool> is-owned: false;
@@ -39,6 +41,7 @@ export global PlaylistView {
         cover = @image-url("");
         cover-url = "";
         songs = [];
+        video-count = 0;
         collaborators = [];
         collaborator-avatars = [];
         is-owned = false;

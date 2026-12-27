@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <memory>
+#include <tuple>
 #include <utility>
 
 namespace slidal
@@ -109,21 +110,22 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
 {
     auto &view = window_->global<AlbumView>();
     album_purchase_only_ = detail.album.purchase_only;
+    album_item_count_ = detail.album.number_of_items;
 
     int total_duration = detail.album.duration;
     if (total_duration <= 0)
         for (const auto &track : detail.tracks)
             total_duration += track.duration;
 
-    const int track_count = detail.album.number_of_items > 0
-                                ? detail.album.number_of_items
-                                : static_cast<int>(detail.tracks.size());
-
-    view.set_title(slint::SharedString{detail.album.title});
+    auto title = detail.album.title;
+    if (!detail.album.version.empty()) {
+        const auto suffix = " (" + detail.album.version + ")";
+        if (!title.ends_with(suffix))
+            title += suffix;
+    }
+    view.set_title(slint::SharedString{title});
     view.set_is_explicit(detail.album.is_explicit);
-    view.set_version(slint::SharedString{detail.album.version});
     view.set_album_type(slint::SharedString{detail.album.album_type});
-    view.set_track_count(track_count);
     view.set_duration_seconds(total_duration);
     view.set_disc_count(detail.album.number_of_volumes);
     view.set_release_date(slint::SharedString{detail.album.release_date});
@@ -148,12 +150,8 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
                            });
     }
 
-    std::vector<Song> songs;
-    songs.reserve(detail.tracks.size());
-    for (const auto &track : detail.tracks)
-        songs.push_back(to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
-                                                              std::to_string(track.id))));
-    auto songs_model = std::make_shared<slint::VectorModel<Song>>(std::move(songs));
+    auto songs_model = std::make_shared<slint::VectorModel<Song>>();
+    insert_items(*songs_model, detail.tracks);
     view.set_songs(songs_model);
     view.set_loading(false);
     view.set_error(slint::SharedString{});
@@ -187,24 +185,47 @@ void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64
             if (generation != generation_)
                 return;
 
-            int current_disc = 1;
-            if (model->row_count() > 0)
-                if (const auto last = model->row_data(model->row_count() - 1))
-                    current_disc = last->track.disc_number;
-
-            for (const auto &track : page.tracks) {
-                Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
-                                                                  std::to_string(track.id)));
-                song.track.disc_start = track.disc_number != current_disc;
-                current_disc = track.disc_number;
-                model->push_back(std::move(song));
-            }
+            insert_items(*model, page.tracks);
             update_playback_actions(generation);
 
             if (!page.next_cursor.empty())
                 fetch_tracks_page(album_id, generation, std::move(page.next_cursor), model, std::move(country_code));
         },
         [](tidal::Error) {});
+}
+
+void AlbumController::insert_items(slint::VectorModel<Song> &model,
+                                   const std::vector<tidal::Track> &tracks)
+{
+    const auto &view = window_->global<AlbumView>();
+    int video_count = view.get_video_count();
+    for (const auto &track : tracks) {
+        const auto kind = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
+        auto song = to_song(track, favorites_.is_favorite(kind, std::to_string(track.id)));
+        video_count += track.is_video;
+
+        auto index = model.row_count();
+        const auto position = std::tie(track.disc_number, track.track_number);
+        song.track.disc_start = true;
+        while (index > 0) {
+            const auto previous = model.row_data(index - 1);
+            if (std::tie(previous->track.disc_number, previous->track.track_number) <= position) {
+                song.track.disc_start = previous->track.disc_number != track.disc_number;
+                break;
+            }
+            --index;
+        }
+        model.insert(index, song);
+        if (auto next = model.row_data(index + 1)) {
+            const bool disc_start = next->track.disc_number != track.disc_number;
+            if (next->track.disc_start != disc_start) {
+                next->track.disc_start = disc_start;
+                model.set_row_data(index + 1, *next);
+            }
+        }
+    }
+    view.set_video_count(video_count);
+    view.set_track_count(std::max(album_item_count_, static_cast<int>(model.row_count())) - video_count);
 }
 
 void AlbumController::update_playback_actions(std::uint64_t generation)
@@ -369,10 +390,10 @@ void AlbumController::append_shelf_items(
         [](tidal::Error) {});
 }
 
-void AlbumController::set_track_favorite(int track_id, bool favorite)
+void AlbumController::set_track_favorite(int track_id, bool favorite, bool is_video)
 {
     if (auto model = song_vector_model(window_->global<AlbumView>().get_songs()))
-        apply_track_favorite(*model, track_id, favorite);
+        apply_track_favorite(*model, track_id, favorite, is_video);
 }
 
 void AlbumController::set_album_favorite(const std::string &album_id, bool favorite)

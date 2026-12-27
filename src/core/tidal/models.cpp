@@ -752,20 +752,17 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
     if (!entries)
         return detail;
 
-    int current_disc = 0;
     for (auto entry : *entries) {
-        const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
+        const auto type = json::str(entry, "type");
+        const auto resource = resolve(included, type, json::str(entry, "id"));
         if (!resource)
             continue;
 
-        Track track = Track::from_v2(*resource, included);
+        Track track = type == "videos" ? Track::video_from_v2(*resource, included)
+                                       : Track::from_v2(*resource, included);
         if (const auto meta = json::field(entry, "meta")) {
             track.track_number = static_cast<int>(json::integer(*meta, "trackNumber"));
             track.disc_number = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
-        }
-        if (track.disc_number != current_disc) {
-            track.disc_start = true;
-            current_disc = track.disc_number;
         }
         detail.tracks.push_back(std::move(track));
     }
