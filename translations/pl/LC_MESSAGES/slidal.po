@@ -1751,3 +1751,9 @@ msgstr "{0}, wykonawca {1}"
 
 msgid "{0} {1}"
 msgstr "{0} {1}"
+
+msgid "Horizontal scrollbar"
+msgstr "Poziomy pasek przewijania"
+
+msgid "Vertical scrollbar"
+msgstr "Pionowy pasek przewijania"

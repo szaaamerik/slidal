@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { ControlFocusScope } from "../../focus-cues.slint";
 import { ScrollBar } from "scroll-bar.slint";
 
 // Shared hover-reveal scroll machinery. The overlay ScrollBar and the hover
@@ -15,6 +16,33 @@ component HoverScrollBase inherits Rectangle {
 
     callback scrolled <=> flick.flicked;
 
+    out property <length> pointer-x <=> hover-capture.mouse-x;
+    out property <length> pointer-y <=> hover-capture.mouse-y;
+    out property <bool> pointer-over <=> hover-capture.has-hover;
+    out property <bool> pointer-pressed <=> hover-capture.pressed;
+    in property <MouseCursor> pointer-cursor <=> hover-capture.mouse-cursor;
+    callback pointer-event <=> hover-capture.pointer-event;
+
+    private property <bool> recently-scrolled: false;
+
+    function reveal-scrollbar() {
+        root.recently-scrolled = true;
+        scroll-hide-timer.stop();
+        scroll-hide-timer.start();
+    }
+
+    changed content-y => { root.reveal-scrollbar(); }
+    changed content-x => { root.reveal-scrollbar(); }
+
+    scroll-hide-timer := Timer {
+        interval: 1s;
+        running: false;
+        triggered => {
+            root.recently-scrolled = false;
+            self.stop();
+        }
+    }
+
     clip: true;
 
     // Clamp scroll offsets here ONLY where content-height is exact (ScrollArea
@@ -27,31 +55,67 @@ component HoverScrollBase inherits Rectangle {
     // against the anchor after every relayout, which recovers out-of-bounds
     // offsets instead.
 
-    hover-capture := TouchArea {
-        scroll-event(event) => { accept }
+    scroll-focus := ControlFocusScope {
+        focus-on-click: false;
+        enabled: root.content-height > root.visible-height;
 
-        flick := Flickable {
-            width: 100%;
-            height: 100%;
-            mouse-drag-pan-enabled: false;
-
-            @children
-        }
-
-        ScrollBar {
-            x: parent.width - self.width;
-            y: 0;
-            height: 100%;
-            hover-expand: true;
-            content-y <=> flick.content-y;
-            content-height: root.content-height;
-            viewport-height: root.visible-height;
-            opacity: hover-capture.has-hover ? 1 : 0;
-            visible: self.opacity > 0 && self.has-overflow;
-            animate opacity {
-                duration: Theme.duration-fast;
+        key-pressed(event) => {
+            if !scroll-bar.has-overflow || event.modifiers.control || event.modifiers.alt || event.modifiers.meta {
+                reject
+            } else if event.text == Key.UpArrow {
+                scroll-bar.scroll-by(-Theme.control-lg);
+                accept
+            } else if event.text == Key.DownArrow {
+                scroll-bar.scroll-by(Theme.control-lg);
+                accept
+            } else if event.text == Key.PageUp {
+                scroll-bar.scroll-by(-root.visible-height);
+                accept
+            } else if event.text == Key.PageDown {
+                scroll-bar.scroll-by(root.visible-height);
+                accept
+            } else if event.text == Key.Home {
+                root.content-y = 0px;
+                accept
+            } else if event.text == Key.End {
+                root.content-y = -Math.max(0px, root.content-height - root.visible-height);
+                accept
+            } else {
+                reject
             }
         }
+
+        hover-capture := TouchArea {
+            scroll-event(event) => { accept }
+
+            flick := Flickable {
+                width: 100%;
+                height: 100%;
+                mouse-drag-pan-enabled: false;
+
+                @children
+            }
+
+            scroll-bar := ScrollBar {
+                x: parent.width - self.width;
+                y: 0;
+                height: 100%;
+                hover-expand: true;
+                content-y <=> flick.content-y;
+                content-height: root.content-height;
+                viewport-height: root.visible-height;
+                opacity: hover-capture.has-hover || root.recently-scrolled || scroll-focus.focus-visible ? 1 : 0;
+                visible: self.has-overflow;
+                animate opacity {
+                    duration: Theme.duration-fast;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        border-width: scroll-focus.focus-visible ? 1px : 0px;
+        border-color: Theme.accent;
     }
 }
 
