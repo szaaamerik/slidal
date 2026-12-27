@@ -21,6 +21,7 @@ import {
 import {
     Layout,
     SettingsView,
+    UpdateView,
     ConfirmDialog,
     Notifier,
 } from "../states/index.slint";
@@ -42,6 +43,8 @@ import { ReceiverStatus } from "../states/settings-view.slint";
 import { ComboBox } from "../components/primitives/combo-box.slint";
 import { InputField } from "../components/primitives/input-field.slint";
 import { TokenizingTextBox } from "../components/primitives/tokenizing-text-box.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { Checkbox } from "../components/primitives/checkbox.slint";
 import { SettingsCard } from "../components/settings/settings-card.slint";
 import { SettingsExpander } from "../components/settings/settings-expander.slint";
 import { SettingsTextBox } from "../components/settings/settings-text-box.slint";
@@ -641,10 +644,31 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsAction {
                     title: @tr("About Slidal");
-                    description: @tr("Version, source code, and licenses");
+                    description: @tr("Version, licenses, and legal notices");
                     icon: Icons.circle-info;
                     icon-viewbox: 640;
                     chosen => { root.open-about(); }
+                }
+
+                SettingsCard {
+                    title: @tr("Check for updates automatically");
+                    description: UpdateView.version == "" ? @tr("Look for a new version on GitHub when Slidal starts")
+                        : UpdateView.installed-version == "" ? @tr("The latest release is {0}", UpdateView.version)
+                        : @tr("Slidal {0} is available", UpdateView.version);
+                    icon: Icons.rotate-left;
+                    icon-viewbox: 640;
+
+                    ActionButton {
+                        label: @tr("Check now");
+                        accessible-label: @tr("Check for updates now");
+                        clicked => { UpdateView.check-now(); }
+                    }
+
+                    Checkbox {
+                        checked: UpdateView.automatic-checks;
+                        label: @tr("Check for updates automatically");
+                        toggled(enabled) => { UpdateView.automatic-checks-changed(enabled); }
+                    }
                 }
 
                 SettingsAction {
@@ -671,30 +695,6 @@ export component SettingsPage inherits PageSurface {
                         ConfirmDialog.confirm-label = @tr("Clear");
                         ConfirmDialog.destructive = true;
                         ConfirmDialog.visible = true;
-                    }
-                }
-
-                SettingsAction {
-                    title: @tr("TIDAL Privacy Notice");
-                    description: @tr("Opens in your browser");
-                    icon: Icons.lock-closed;
-                    icon-viewbox: 640;
-                    chosen => {
-                        if (!Platform.open-url("https://tidal.com/privacy")) {
-                            Notifier.show(@tr("Could not open the TIDAL Privacy Notice"), NotificationSeverity.error);
-                        }
-                    }
-                }
-
-                SettingsAction {
-                    title: @tr("TIDAL Terms & Conditions");
-                    description: @tr("Opens in your browser");
-                    icon: Icons.lyrics;
-                    icon-viewbox: 640;
-                    chosen => {
-                        if (!Platform.open-url("https://tidal.com/terms")) {
-                            Notifier.show(@tr("Could not open the TIDAL Terms & Conditions"), NotificationSeverity.error);
-                        }
                     }
                 }
             }

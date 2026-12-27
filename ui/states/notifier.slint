@@ -5,11 +5,13 @@ export global Notifier {
     out property <bool> visible: false;
     out property <NotificationSeverity> severity;
     out property <bool> audio-output-action;
+    out property <bool> update-action;
 
     public function show(msg: string, level: NotificationSeverity) {
         message = msg;
         severity = level;
         audio-output-action = false;
+        update-action = false;
         visible = true;
     }
 
@@ -28,6 +30,23 @@ export global Notifier {
 
     public function tracks-added-to-queue(count: int) {
         show(@tr("{n} track added to queue" | "{n} tracks added to queue" % count), NotificationSeverity.success);
+    }
+
+    public function checking-for-updates() {
+        show(@tr("Checking for updates..."), NotificationSeverity.informational);
+    }
+
+    public function up-to-date() {
+        show(@tr("Slidal is up to date"), NotificationSeverity.success);
+    }
+
+    public function update-available(version: string) {
+        show(@tr("Slidal {0} is available", version), NotificationSeverity.informational);
+        update-action = true;
+    }
+
+    public function update-check-failed() {
+        show(@tr("Couldn't check for updates"), NotificationSeverity.error);
     }
 
     public function dismiss() {

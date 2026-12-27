@@ -58,12 +58,6 @@ msgstr "Prawa autorskie (C) 2026 autorzy aplikacji Slidal"
 msgid "Couldn't save your startup preference"
 msgstr "Nie udało się zmienić ustawienia uruchamiania"
 
-msgid "Could not open the TIDAL Privacy Notice"
-msgstr "Nie udało się otworzyć informacji o prywatności TIDAL"
-
-msgid "Could not open the TIDAL Terms & Conditions"
-msgstr "Nie udało się otworzyć regulaminu TIDAL"
-
 msgid "Couldn't open the link in your browser."
 msgstr "Nie udało się otworzyć linku w przeglądarce."
 
@@ -231,9 +225,6 @@ msgstr "Do 1080p (największe zużycie danych)"
 
 msgid "Use your GPU for rendering. Restart Slidal to apply"
 msgstr "Używaj GPU do renderowania. Uruchom ponownie Slidal, aby zastosować zmianę"
-
-msgid "Version, source code, and licenses"
-msgstr "Wersja, kod źródłowy i licencje"
 
 msgid "Video"
 msgstr "Wideo"
@@ -1919,3 +1910,51 @@ msgstr "Utwórz link z zaproszeniem"
 
 msgid "Anyone with the link can join and edit"
 msgstr "Każdy z linkiem może dołączyć i edytować"
+
+msgid "Checking for updates..."
+msgstr "Sprawdzanie aktualizacji..."
+
+msgid "Slidal is up to date"
+msgstr "Masz najnowszą wersję aplikacji Slidal"
+
+msgid "Slidal {0} is available"
+msgstr "Dostępna jest wersja {0} aplikacji Slidal"
+
+msgid "Couldn't check for updates"
+msgstr "Nie udało się sprawdzić aktualizacji"
+
+msgid "You're using a development build"
+msgstr "Używasz wersji rozwojowej"
+
+msgid "You have version {0}"
+msgstr "Masz wersję {0}"
+
+msgid "See what's new"
+msgstr "Zobacz, co nowego"
+
+msgid "Skip this version"
+msgstr "Pomiń tę wersję"
+
+msgid "Remind me later"
+msgstr "Przypomnij później"
+
+msgid "View release"
+msgstr "Zobacz wydanie"
+
+msgid "Check for updates automatically"
+msgstr "Automatycznie sprawdzaj aktualizacje"
+
+msgid "Look for a new version on GitHub when Slidal starts"
+msgstr "Szukaj nowej wersji na GitHubie przy uruchamianiu aplikacji Slidal"
+
+msgid "Version, licenses, and legal notices"
+msgstr "Wersja, licencje i informacje prawne"
+
+msgid "The latest release is {0}"
+msgstr "Najnowsze wydanie to {0}"
+
+msgid "Check now"
+msgstr "Sprawdź teraz"
+
+msgid "Check for updates now"
+msgstr "Sprawdź aktualizacje teraz"

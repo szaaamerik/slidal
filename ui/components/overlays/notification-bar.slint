@@ -1,7 +1,7 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { NotificationSeverity } from "../../enums/index.slint";
-import { Notifier } from "../../states/index.slint";
+import { Notifier, UpdateView } from "../../states/index.slint";
 import { AudioOutputView } from "../../states/audio-output-view.slint";
 import { ActionButton } from "../primitives/action-button.slint";
 import { IconButton } from "../primitives/icon-button.slint";
@@ -94,6 +94,15 @@ export component NotificationBar inherits Rectangle {
             icon-viewbox: 640;
             is-disabled: !Notifier.visible;
             clicked => { root.open-audio-output(); }
+        }
+
+        if Notifier.update-action : ActionButton {
+            label: @tr("See what's new");
+            is-disabled: !Notifier.visible;
+            clicked => {
+                UpdateView.dialog-visible = true;
+                Notifier.dismiss();
+            }
         }
 
         IconButton {

@@ -34,6 +34,7 @@ import {
 } from "components/overlays/join-playlist-dialog.slint";
 import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
 import { AboutDialog } from "components/overlays/about-dialog.slint";
+import { UpdateDialog } from "components/overlays/update-dialog.slint";
 import {
     ArtistBioDialogView,
 } from "components/overlays/artist-bio-dialog.slint";
@@ -114,6 +115,7 @@ import {
     MusicView,
     SidebarState,
     SettingsView,
+    UpdateView,
 } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export {
@@ -168,6 +170,7 @@ export {
     PlaybackContext,
     SidebarState,
     SettingsView,
+    UpdateView,
     Theme,
     ThemeKind,
     ThemeColors,
@@ -954,6 +957,8 @@ export component AppWindow inherits Window {
         release-build: root.release-build;
         dismissed => { self.open = false; }
     }
+
+    update-dialog := UpdateDialog { }
 
     artist-bio-dialog := ArtistBioDialogView {
         bio-link(url) => { root.open-bio-link(url); }

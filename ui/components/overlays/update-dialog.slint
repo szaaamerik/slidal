@@ -1,0 +1,72 @@
+import { Theme } from "../../theme.slint";
+import { NotificationSeverity } from "../../enums/index.slint";
+import { Notifier, UpdateView } from "../../states/index.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { ScrollArea } from "../primitives/list-view.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { DialogShell } from "./dialog-shell.slint";
+
+export component UpdateDialog inherits DialogShell {
+    open: UpdateView.dialog-visible;
+    panel-width: Theme.dialog-wide-width;
+    panel-max-height: Theme.dialog-text-max-height;
+    panel-closable: false;
+    panel-label: @tr("Slidal {0} is available", UpdateView.version);
+    panel-subtitle: UpdateView.installed-version == "" ? @tr("You're using a development build")
+        : @tr("You have version {0}", UpdateView.installed-version);
+    focus-target => { view-release.focus(); }
+    dismissed => {
+        UpdateView.remind-later();
+        UpdateView.dialog-visible = false;
+    }
+
+    function open-link(url: string) {
+        if (!Platform.open-url(url)) {
+            UpdateView.dialog-visible = false;
+            Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
+        }
+    }
+
+    if root.presented : ScrollArea {
+        min-height: 0px;
+        preferred-height: notes.preferred-height + Theme.spacing-lg;
+        vertical-stretch: 1;
+        content-width: self.width;
+        content-height: self.preferred-height;
+
+        notes := StyledText {
+            x: Theme.spacing-lg;
+            y: 0;
+            width: root.panel-actual-width - 2 * Theme.spacing-lg;
+            text: UpdateView.release-notes;
+            default-font-size: Theme.small-size;
+            default-color: Theme.text-secondary;
+            link-color: Theme.accent;
+            link-clicked(link) => { root.open-link(link); }
+        }
+    }
+
+    DialogFooter {
+        if UpdateView.installed-version != "" : ActionButton {
+            label: @tr("Skip this version");
+            clicked => {
+                UpdateView.skip-version();
+                UpdateView.dialog-visible = false;
+            }
+        }
+
+        ActionButton {
+            label: @tr("Remind me later");
+            clicked => { root.request-dismiss(); }
+        }
+
+        view-release := ActionButton {
+            label: @tr("View release");
+            primary: true;
+            clicked => {
+                root.open-link(UpdateView.release-url);
+                UpdateView.dialog-visible = false;
+            }
+        }
+    }
+}

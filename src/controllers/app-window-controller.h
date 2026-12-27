@@ -20,6 +20,7 @@
 #include "controllers/credits_controller.h"
 #include "controllers/search_controller.h"
 #include "controllers/settings_controller.h"
+#include "controllers/update_controller.h"
 #include "core/recents_store.h"
 #include "core/settings/settings_store.h"
 #include "core/single_instance.h"
@@ -129,6 +130,7 @@ class AppWindowController
     FeedController<ExploreView> explore_;
     FeedController<UploadsView> uploads_;
     SettingsController settings_;
+    UpdateController updates_;
     std::vector<NavEntry> history_;
     int history_cursor_{-1};
     std::uint64_t share_link_generation_{};

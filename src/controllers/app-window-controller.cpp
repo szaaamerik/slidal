@@ -303,6 +303,8 @@ void AppWindowController::run()
     apply_close_to_tray(settings_store_.get().close_to_tray);
     view.on_close_to_tray_changed(std::move(apply_close_to_tray));
 
+    updates_.check_at_launch();
+
     window_->show();
     slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
 }
@@ -373,7 +375,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Music),
       uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Music),
-      settings_(settings_store_, player_, client_, window_)
+      settings_(settings_store_, player_, client_, window_),
+      updates_(settings_store_, window_)
 {
     apply_window_chrome();
     restore_window_geometry();

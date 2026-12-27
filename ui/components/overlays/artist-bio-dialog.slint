@@ -6,7 +6,7 @@ import { ArtistView } from "../../states/index.slint";
 export component ArtistBioDialogView inherits DialogShell {
     open: ArtistView.bio-dialog-visible;
     panel-width: Theme.dialog-wide-width;
-    panel-max-height: Theme.artist-bio-dialog-max-height;
+    panel-max-height: Theme.dialog-text-max-height;
     panel-label: @tr("About {0}", ArtistView.name);
     dismissed => { ArtistView.bio-dialog-visible = false; }
     callback bio-link(string);

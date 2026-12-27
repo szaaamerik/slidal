@@ -1,0 +1,12 @@
+export global UpdateView {
+    in-out property <bool> dialog-visible;
+    in property <string> version;
+    in property <string> installed-version;
+    in property <styled-text> release-notes;
+    in property <string> release-url;
+    in property <bool> automatic-checks;
+    callback check-now();
+    callback automatic-checks-changed(bool);
+    callback skip-version();
+    callback remind-later();
+}

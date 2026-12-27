@@ -223,6 +223,9 @@ void SettingsStore::load()
 
     settings_.show_track_analysis = tidal::json::boolean(root, "show_track_analysis");
     settings_.alphanumeric_keys = tidal::json::boolean(root, "alphanumeric_keys");
+    settings_.automatic_update_checks = tidal::json::integer(root, "automatic_update_checks", 1) != 0;
+    settings_.skipped_update = tidal::json::str(root, "skipped_update");
+    settings_.update_reminder_at = tidal::json::integer(root, "update_reminder_at", 0);
 
     settings_.language = k_languages[language_index(tidal::json::str(root, "language"))].id;
     settings_.bit_perfect = tidal::json::integer(root, "bit_perfect", 0) != 0;
@@ -281,6 +284,9 @@ void SettingsStore::save() const
         w.kv("autoplay", settings_.autoplay ? 1 : 0);
         w.kv("show_track_analysis", settings_.show_track_analysis);
         w.kv("alphanumeric_keys", settings_.alphanumeric_keys);
+        w.kv("automatic_update_checks", settings_.automatic_update_checks ? 1 : 0);
+        w.kv("skipped_update", settings_.skipped_update);
+        w.kv("update_reminder_at", settings_.update_reminder_at);
         w.kv("language", settings_.language);
         w.kv("audio_output", settings_.audio_output);
         if (settings_.connect.enabled)
@@ -447,6 +453,30 @@ void SettingsStore::set_alphanumeric_keys(bool enabled)
     if (enabled == settings_.alphanumeric_keys)
         return;
     settings_.alphanumeric_keys = enabled;
+    save();
+}
+
+void SettingsStore::set_automatic_update_checks(bool enabled)
+{
+    if (enabled == settings_.automatic_update_checks)
+        return;
+    settings_.automatic_update_checks = enabled;
+    save();
+}
+
+void SettingsStore::set_skipped_update(std::string_view version)
+{
+    if (version == settings_.skipped_update)
+        return;
+    settings_.skipped_update = version;
+    save();
+}
+
+void SettingsStore::set_update_reminder_at(std::int64_t unix_seconds)
+{
+    if (unix_seconds == settings_.update_reminder_at)
+        return;
+    settings_.update_reminder_at = unix_seconds;
     save();
 }
 

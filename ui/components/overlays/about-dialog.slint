@@ -3,6 +3,7 @@ import { Icons } from "../../icons.slint";
 import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { SettingsAction } from "../settings/settings-action.slint";
+import { LinkText } from "../primitives/link-text.slint";
 
 export component AboutDialog inherits DialogShell {
     in property <string> build-version;
@@ -63,6 +64,22 @@ export component AboutDialog inherits DialogShell {
                 icon: Icons.lyrics;
                 icon-viewbox: 640;
                 chosen => { root.open-link(root.project-url + "#acknowledgements"); }
+            }
+
+            HorizontalLayout {
+                padding-top: Theme.spacing-sm;
+                spacing: Theme.spacing-md;
+                alignment: start;
+
+                LinkText {
+                    text: @tr("TIDAL Privacy Notice");
+                    clicked => { root.open-link("https://tidal.com/privacy"); }
+                }
+
+                LinkText {
+                    text: @tr("TIDAL Terms & Conditions");
+                    clicked => { root.open-link("https://tidal.com/terms"); }
+                }
             }
 
             if root.link-error != "" : Text {

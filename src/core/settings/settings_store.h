@@ -3,6 +3,7 @@
 #include "core/tidal/playback.h"
 #include "core/audio/equalizer.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -62,6 +63,9 @@ struct Settings {
     bool close_to_tray{false};
     bool show_track_analysis{false};
     bool alphanumeric_keys{false};
+    bool automatic_update_checks{true};
+    std::string skipped_update;
+    std::int64_t update_reminder_at{};
     std::string language{"en"};
     std::string audio_output;
     bool bit_perfect{false};
@@ -94,6 +98,9 @@ class SettingsStore
     void set_close_to_tray(bool enabled);
     void set_show_track_analysis(bool enabled);
     void set_alphanumeric_keys(bool enabled);
+    void set_automatic_update_checks(bool enabled);
+    void set_skipped_update(std::string_view version);
+    void set_update_reminder_at(std::int64_t unix_seconds);
     void set_window_maximized(bool maximized);
     void set_window_geometry(int x, int y, int width, int height);
 
