@@ -4,10 +4,12 @@ import { NavPage } from "../enums/index.slint";
 import { Navigation, Player } from "../states/index.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { IconButton } from "../components/primitives/icon-button.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
 
 export component VideoPage inherits PageSurface {
     private property <bool> is-active: Navigation.page == root.page;
     private property <NavPage> nav-page: Navigation.page;
+    private property <bool> previewing: Player.has-video-preview;
 
     init => {
         Player.video-area-width = root.width;
@@ -34,11 +36,17 @@ export component VideoPage inherits PageSurface {
         }
     }
 
+    changed previewing => {
+        if (root.is-active) {
+            root.poke();
+        }
+    }
+
     chrome-timer := Timer {
         interval: 3s;
         running: false;
         triggered => {
-            Player.video-chrome-hidden = true;
+            Player.video-chrome-hidden = !root.previewing;
             self.stop();
         }
     }
@@ -71,11 +79,22 @@ export component VideoPage inherits PageSurface {
         Image {
             width: 100%;
             height: 100%;
-            source: Player.video-frame.width > 0 ? Player.video-frame : Player.cover;
+            source: root.previewing ? Player.video-preview-cover
+                : Player.video-frame.width > 0 ? Player.video-frame : Player.cover;
             image-fit: ImageFit.contain;
         }
 
-        if Player.video-error != "": Text {
+        if root.previewing: ActionButton {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            label: @tr("Play");
+            icon-commands: Icons.play;
+            icon-viewbox: 640;
+            primary: true;
+            clicked => { Player.play-video-preview(); }
+        }
+
+        if !root.previewing && Player.video-error != "": Text {
             width: 100%;
             height: 100%;
             text: Player.video-error;
@@ -117,7 +136,7 @@ export component VideoPage inherits PageSurface {
                 }
 
                 Text {
-                    text: Player.current-track.title;
+                    text: root.previewing ? Player.video-preview-title : Player.current-track.title;
                     font-size: Theme.body-size;
                     font-weight: Theme.font-weight-semibold;
                     color: Theme.text-primary;

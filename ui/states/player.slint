@@ -43,6 +43,11 @@ export global Player {
     in-out property <bool> video-chrome-hidden: false;
     in-out property <image> video-frame;
     in-out property <string> video-error;
+    in property <int> video-preview-id;
+    in property <string> video-preview-title;
+    in property <image> video-preview-cover;
+    out property <bool> has-video-preview: video-preview-id != 0;
+    callback play-video-preview();
     in-out property <length> video-area-width: 0px;
     in-out property <length> video-area-height: 0px;
 

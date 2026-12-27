@@ -126,6 +126,9 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         window_->window().dispatch_pointer_move_event(slint::LogicalPosition({x, y}));
     });
     player.on_toggle_play([this] { toggle_playback(); });
+    player.on_play_video_preview([this] {
+        play_video_solo(std::to_string(window_->global<Player>().get_video_preview_id()));
+    });
     window_->global<AudioOutputView>().on_recover_playback(
         [this](bool use_processing) { recover_bit_perfect(use_processing); });
     player.on_next([this] { skip_forward(); });
@@ -686,8 +689,6 @@ void PlayerController::start_track(const Track &track, std::optional<PlaybackSta
     initialize_playback(remote);
     if (video_.active())
         video_.end_video({});
-    else
-        video_.cancel_preview();
     ++generation_;
     apply_track(track, generation_);
     auto start = remote.value_or(PlaybackStart{});
@@ -1259,6 +1260,7 @@ void PlayerController::sign_out_reset()
     video_.end_video({});
     window_->global<Player>().set_video_error(slint::SharedString{});
     video_.clear_id();
+    video_.clear_preview();
     queue_.clear_history();
     model_.sync_history_model();
     queue_clear();

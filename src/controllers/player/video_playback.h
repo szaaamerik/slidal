@@ -38,18 +38,15 @@ class VideoPlayback
         video_engine_.set_volume(gain);
     }
     playback::PlaybackStatus status() const;
-    void cancel_preview()
-    {
-        if (!video_active_)
-            ++generation_;
-    }
+    void clear_preview();
     bool active() const { return video_active_; }
     bool loading() const { return video_loading_; }
     const std::string &id() const { return current_video_id_; }
     void clear_id() { current_video_id_.clear(); }
 
   private:
-    void fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay);
+    void show_preview(const std::string &video_id);
+    void fetch_video_info(const std::string &video_id, std::uint64_t generation);
     void on_video_manifest(const std::string &video_id, std::string body, std::uint64_t generation);
     void apply_video_frame();
     std::string video_quality_label(std::uint32_t height) const;

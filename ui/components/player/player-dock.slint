@@ -150,7 +150,7 @@ export component PlayerDock inherits Rectangle {
                             cover-size: Theme.cover-sm;
                             cover: Player.cover;
                             track: Player.current-track;
-                            video-shortcut: Player.is-video && Navigation.page != NavPage.video;
+                            video-shortcut: Player.is-video && (Navigation.page != NavPage.video || Player.has-video-preview);
                             video-cover: Player.video-frame;
 
                             open-artist(artist) => { root.open-artist(artist); }

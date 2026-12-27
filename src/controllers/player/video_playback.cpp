@@ -20,6 +20,7 @@ namespace slidal
 {
 namespace
 {
+constexpr int k_preview_cover_size = 1280;
 constexpr std::uint32_t k_pip_display_width = 160;
 constexpr std::uint32_t k_pip_display_height = 90;
 constexpr auto k_pip_frame_interval = std::chrono::milliseconds(80);
@@ -75,6 +76,8 @@ void VideoPlayback::start(std::string video_id, const Track &track, PlaybackStar
     current_video_id_ = video_id;
 
     auto &player = window_->global<Player>();
+    if (player.get_video_preview_id() == video_numeric_id(current_video_id_))
+        clear_preview();
     player.set_is_video(true);
     player.set_video_chrome_hidden(false);
     player.set_video_frame(slint::Image());
@@ -98,32 +101,65 @@ void VideoPlayback::start(std::string video_id, const Track &track, PlaybackStar
                      playback_failure_kind(error));
         });
 
-    fetch_video_info(video_id, generation_, true);
+    fetch_video_info(video_id, generation_);
 }
 
 void VideoPlayback::show_video_page(const std::string &video_id)
 {
-    if (video_active_ && video_id == current_video_id_) {
-        window_->global<Navigation>().set_page(NavPage::Video);
-        return;
-    }
-    if (!video_active_) {
-        current_video_id_ = video_id;
-        fetch_video_info(video_id, ++generation_, false);
-    }
+    if (video_active_ && video_id == current_video_id_)
+        clear_preview();
+    else
+        show_preview(video_id);
+    window_->global<Navigation>().set_page(NavPage::Video);
 }
 
-void VideoPlayback::fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay)
+void VideoPlayback::clear_preview()
+{
+    auto &player = window_->global<Player>();
+    player.set_video_preview_id(0);
+    player.set_video_preview_title({});
+    player.set_video_preview_cover({});
+}
+
+void VideoPlayback::show_preview(const std::string &video_id)
+{
+    const int preview_id = video_numeric_id(video_id);
+    auto &player = window_->global<Player>();
+    if (player.get_video_preview_id() == preview_id && !player.get_video_preview_title().empty())
+        return;
+    clear_preview();
+    player.set_video_preview_id(preview_id);
+    client_.get_json<tidal::MediaCard>(
+        tidal::routes::video(video_id), {{"include", "thumbnailArt"}}, tidal::parse_media_card,
+        [this, preview_id](tidal::MediaCard card) {
+            auto &player = window_->global<Player>();
+            if (player.get_video_preview_id() != preview_id)
+                return;
+            player.set_video_preview_title(slint::SharedString{card.title});
+            const std::string url = tidal::cover_url(card.cover, k_preview_cover_size);
+            if (url.empty())
+                return;
+            player.set_video_preview_cover(covers_.get(url));
+            covers_.when_ready(url, [this, preview_id](slint::Image image) {
+                auto &player = window_->global<Player>();
+                if (player.get_video_preview_id() == preview_id)
+                    player.set_video_preview_cover(image);
+            });
+        },
+        [](tidal::Error) {});
+}
+
+void VideoPlayback::fetch_video_info(const std::string &video_id, std::uint64_t generation)
 {
     client_.get_raw(
         tidal::routes::video(video_id), {{"include", "artists, thumbnailArt"}},
-        [this, generation, video_id, autoplay](std::string body) {
-            if (generation_ != generation || video_id != current_video_id_ || (autoplay && !video_active_))
+        [this, generation, video_id](std::string body) {
+            if (generation_ != generation || video_id != current_video_id_ || !video_active_)
                 return;
             simdjson::dom::parser parser;
             simdjson::dom::element root;
             if (parser.parse(body).get(root) != simdjson::SUCCESS) {
-                if (autoplay && metadata_required_)
+                if (metadata_required_)
                     fail(window_->global<UiMessages>().invoke_couldnt_load_this_video());
                 return;
             }
@@ -132,7 +168,7 @@ void VideoPlayback::fetch_video_info(const std::string &video_id, std::uint64_t 
             track.is_video = true;
             const auto data = tidal::json::field(root, "data");
             if (!data) {
-                if (autoplay && metadata_required_)
+                if (metadata_required_)
                     fail(window_->global<UiMessages>().invoke_couldnt_load_this_video());
                 return;
             }
@@ -163,8 +199,8 @@ void VideoPlayback::fetch_video_info(const std::string &video_id, std::uint64_t 
             }
             events_.metadata(to_track(track));
         },
-        [this, generation, autoplay](tidal::Error) {
-            if (generation_ == generation && autoplay && metadata_required_)
+        [this, generation](tidal::Error) {
+            if (generation_ == generation && metadata_required_)
                 fail(window_->global<UiMessages>().invoke_couldnt_load_this_video());
         });
 
@@ -337,7 +373,7 @@ void VideoPlayback::end_video(std::string_view error_message)
         window_->global<Notifier>().invoke_show(slint::SharedString{error_message}, NotificationSeverity::Error);
     } else if (was_active) {
         auto &navigation = window_->global<Navigation>();
-        if (navigation.get_page() == NavPage::Video && navigation.get_can_go_back())
+        if (navigation.get_page() == NavPage::Video && !player.get_has_video_preview() && navigation.get_can_go_back())
             navigation.invoke_back();
     }
 }
