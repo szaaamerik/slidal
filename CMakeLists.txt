@@ -44,6 +44,7 @@ add_executable(slidal WIN32
     src/core/tidal/models.cpp
     src/core/tidal/credits.cpp
     src/core/tidal/client.cpp
+    src/core/tidal/response_cache.cpp
     src/core/tidal/favorites.cpp
     src/core/tidal/collaboration.cpp
     src/core/tidal/lyrics.cpp

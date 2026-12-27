@@ -3,6 +3,7 @@
 #include "auth.h"
 #include "config.h"
 
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,6 +18,7 @@ struct Route {
     std::string_view accept;
     bool authenticated{true};
     std::vector<std::pair<std::string, std::string>> extra_headers;
+    std::chrono::seconds fresh_for{0};
 };
 
 namespace routes
@@ -26,6 +28,13 @@ inline constexpr std::string_view openapi_base = "https://openapi.tidal.com/v2/"
 inline constexpr std::string_view jsonapi_accept = "application/vnd.api+json";
 inline constexpr std::string_view desktop_base = "https://desktop.tidal.com/v1/";
 inline constexpr std::string_view stream_user_agent = "TIDAL_NATIVE_PLAYER/WIN/3.1.4.221";
+
+inline constexpr std::chrono::minutes catalog_freshness{15};
+
+inline Route catalog(std::string path)
+{
+    return {openapi_base, std::move(path), jsonapi_accept, true, {}, catalog_freshness};
+}
 
 inline Route playback_info(std::string_view track_id, std::string_view quality)
 {
@@ -164,18 +173,17 @@ inline Route saved_shares()
 
 inline Route album(std::string_view id)
 {
-    return {openapi_base, "albums/" + std::string{id}, jsonapi_accept, true};
+    return catalog("albums/" + std::string{id});
 }
 
 inline Route artist(std::string_view id)
 {
-    return {openapi_base, "artists/" + std::string{id}, jsonapi_accept, true};
+    return catalog("artists/" + std::string{id});
 }
 
 inline Route artist_tracks(std::string_view id)
 {
-    return {openapi_base, "artists/" + std::string{id} + "/relationships/tracks",
-            jsonapi_accept, true};
+    return catalog("artists/" + std::string{id} + "/relationships/tracks");
 }
 
 inline Route track_credits(std::string_view id)
@@ -185,8 +193,7 @@ inline Route track_credits(std::string_view id)
 
 inline Route album_items(std::string_view id)
 {
-    return {openapi_base, "albums/" + std::string{id} + "/relationships/items",
-            jsonapi_accept, true};
+    return catalog("albums/" + std::string{id} + "/relationships/items");
 }
 
 inline Route album_similar(std::string_view id)
@@ -209,16 +216,12 @@ inline Route artist_similar(std::string_view id)
 
 inline Route dynamic_page_modules(std::string_view page_id)
 {
-    return {openapi_base,
-            "dynamicPages/" + std::string{page_id} + "/relationships/modules",
-            jsonapi_accept, true};
+    return catalog("dynamicPages/" + std::string{page_id} + "/relationships/modules");
 }
 
 inline Route dynamic_module_items(std::string_view module_id)
 {
-    return {openapi_base,
-            "dynamicModules/" + std::string{module_id} + "/relationships/items",
-            jsonapi_accept, true};
+    return catalog("dynamicModules/" + std::string{module_id} + "/relationships/items");
 }
 
 inline Route video(std::string_view id)
@@ -252,7 +255,7 @@ inline Route search_result_tracks(std::string_view id)
 
 inline Route dynamic_pages()
 {
-    return {openapi_base, "dynamicPages", jsonapi_accept, true};
+    return catalog("dynamicPages");
 }
 
 inline Route dynamic_module(std::string_view module_id)
@@ -290,10 +293,7 @@ inline Route track_radio(std::string_view id)
 
 inline Route artist_radio(std::string_view id)
 {
-    return {openapi_base,
-            "artists/" + std::string{id} + "/relationships/radio",
-            jsonapi_accept,
-            true};
+    return catalog("artists/" + std::string{id} + "/relationships/radio");
 }
 
 } // namespace routes

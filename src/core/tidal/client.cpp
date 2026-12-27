@@ -312,6 +312,14 @@ void TidalClient::upload_raw(std::string url, std::string method, std::string co
     });
 }
 
+std::string TidalClient::cache_key(const Route &route, const Params &params, std::uint64_t auth_session)
+{
+    std::string key = std::to_string(auth_session) + '\n' + std::string{route.base} + route.path;
+    for (const auto &[name, value] : params)
+        key.append("\n").append(name).append("=").append(value);
+    return key;
+}
+
 Error TidalClient::make_error(const Fetched &fetched)
 {
     Error error;
