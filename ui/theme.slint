@@ -95,6 +95,17 @@ export global Theme {
     out property <length> radius-xl: 12px;
 
     out property <length> title-size: 28px;
+    out property <duration> cover-wave-interval: 17ms;
+    out property <duration> backdrop-frame-interval: 33ms;
+    out property <duration> backdrop-coast: 1800ms;
+    out property <duration> cover-wave-duration: 3s;
+    out property <duration> lyric-focus: 200ms;
+    out property <duration> lyric-rise: 440ms;
+    out property <duration> lyric-exit: 600ms;
+    out property <duration> lyric-stagger: 48ms;
+    out property <length> active-lyric-size: 32px;
+    out property <float> lyric-glow-ratio: 0.18;
+    out property <color> lyric-glow: root.playback-ink.with-alpha(0.675);
     out property <length> section-size: 18px;
     out property <length> body-size: 14px;
     out property <length> small-size: 13px;
@@ -135,7 +146,18 @@ export global Theme {
     out property <length> sidebar-compact-row: 36px;
 
     out property <length> menu-width: 200px;
+    out property <length> drag-threshold: 4px;
     out property <length> popup-width: 320px;
+    out property <color> playback-ink: #fff;
+    out property <color> playback-shade: #000;
+    out property <color> playback-lift: root.playback-ink.mix(root.playback-shade, 0.16);
+    out property <length> now-playing-bar-height: 48px;
+    out property <length> now-playing-wide-threshold: 920px;
+    out property <length> now-playing-short-threshold: 560px;
+    out property <length> now-playing-cover-base: 384px;
+    out property <length> now-playing-cover-max: 640px;
+    out property <length> now-playing-lyrics-max: 720px;
+    out property <length> lyrics-edge-height: 72px;
     out property <length> lyrics-panel-width: 360px;
     out property <length> dialog-wide-width: 672px;
     out property <length> artist-bio-dialog-max-height: 480px;
@@ -158,7 +180,9 @@ export global Theme {
     out property <length> elevation-lg-offset-y: 6px;
 
     out property <float> opacity-disabled: 0.45;
+    out property <float> opacity-edge: 0.16;
     out property <float> opacity-dim: 0.55;
+    out property <float> opacity-history: 0.7;
     out property <float> opacity-panel: 0.94;
     out property <float> opacity-tint: 0.5;
     out property <float> opacity-tint-hover: 0.30;
@@ -167,6 +191,7 @@ export global Theme {
     out property <duration> duration-fast: 120ms;
     out property <duration> duration-normal: 240ms;
     out property <duration> duration-slow: 1000ms;
+    out property <duration> duration-morph: 400ms;
 
     out property <duration> duration-dialog-fade: 83ms;
     out property <duration> duration-dialog-exit: 167ms;

@@ -158,6 +158,13 @@ inline Track to_track(const tidal::Track &track)
     row.album = slint::SharedString{track.album};
     row.album_id = track.album_id;
     row.cover_url = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
+    if (!track.cover.empty()) {
+        std::vector<TrackArtwork> artwork;
+        artwork.reserve(track.cover.size());
+        for (const auto &file : track.cover)
+            artwork.push_back({slint::SharedString{file.href}, file.width});
+        row.artwork = std::make_shared<slint::VectorModel<TrackArtwork>>(std::move(artwork));
+    }
     row.duration = track.duration;
     row.bpm = track.bpm;
     set_musical_key(row, track);

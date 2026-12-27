@@ -138,6 +138,18 @@ class PlayerController
     AudioPlayback audio_;
     VideoPlayback video_;
     SystemMediaController media_{*this, window_};
+    void update_now_playing_cover(const Track &track);
+    int now_playing_cover_size_{};
+    std::string now_playing_cover_url_;
+    void request_motion_cover(int album_id);
+    void start_motion_timeout();
+    void sync_motion_timer();
+    void update_motion_cover();
+    void reset_motion_cover(int resolved_album);
+    std::unique_ptr<video::VideoEngine> motion_cover_;
+    int motion_album_id_{};
+    slint::Timer motion_timer_;
+    slint::Timer motion_timeout_;
     slint::Timer progress_timer_;
     slint::Timer settings_timer_;
     int volume_{70};
@@ -150,6 +162,7 @@ class PlayerController
     std::unique_ptr<audio::DefaultDeviceMonitor> default_device_monitor_;
     bool media_stopped_{false};
     bool current_can_enter_history_{false};
+    std::optional<std::pair<PlaybackQueue::Upcoming, std::uint64_t>> cleared_queue_;
     std::optional<ConnectQueue> remote_;
     std::uint64_t track_revision_{};
     playback::PlaybackFailure remote_failure_{playback::PlaybackFailure::none};

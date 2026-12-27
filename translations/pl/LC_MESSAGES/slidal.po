@@ -1752,14 +1752,53 @@ msgstr "{0}, wykonawca {1}"
 msgid "{0} {1}"
 msgstr "{0} {1}"
 
-msgid "Horizontal scrollbar"
-msgstr "Poziomy pasek przewijania"
-
-msgid "Vertical scrollbar"
-msgstr "Pionowy pasek przewijania"
-
 msgid "{n} video"
 msgid_plural "{n} videos"
 msgstr[0] "{n} film"
 msgstr[1] "{n} filmy"
 msgstr[2] "{n} filmów"
+
+msgid "Open Now Playing"
+msgstr "Otwórz ekran odtwarzania"
+
+msgid "Enter fullscreen"
+msgstr "Włącz pełny ekran"
+
+msgid "Exit fullscreen"
+msgstr "Wyłącz pełny ekran"
+
+msgid "Lyrics"
+msgstr "Tekst utworu"
+
+msgid "Expand lyrics"
+msgstr "Powiększ tekst utworu"
+
+msgid "Queue"
+msgstr "Kolejka"
+
+msgid "History"
+msgstr "Historia"
+
+msgid "Now playing: {0} by {1}"
+msgstr "Teraz odtwarzane: {0}, wykonawca {1}"
+
+msgid "Play {0} by {1} from history"
+msgstr "Odtwórz z historii: {0}, wykonawca {1}"
+
+msgid "Tracks you added play first"
+msgstr "Najpierw zagrają dodane utwory"
+
+msgid "View only"
+msgstr "Tylko podgląd"
+
+msgid "Undo"
+msgstr "Cofnij"
+
+msgid "Undo clearing the queue"
+msgstr "Cofnij wyczyszczenie kolejki"
+
+msgid "Horizontal scrollbar"
+msgstr "Poziomy pasek przewijania"
+
+msgid "Vertical scrollbar"
+msgstr "Pionowy pasek przewijania"

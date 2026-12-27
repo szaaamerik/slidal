@@ -18,6 +18,11 @@ export component PlayerDock inherits Rectangle {
     callback equalizer-requested();
     callback audio-output-requested();
     callback lyrics-toggled;
+    callback now-playing-requested();
+
+    public function focus-player-actions() {
+        more-button.focus();
+    }
 
     public function focus-audio-output() {
         if root.show-audio-output {
@@ -276,7 +281,6 @@ export component PlayerDock inherits Rectangle {
                         }
                     }
                 }
-
             }
         }
     }
@@ -326,6 +330,13 @@ export component PlayerDock inherits Rectangle {
                     text: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
                     clicked => { Player.cycle-repeat(); playback-menu.close(); }
                 }
+                if Player.has-track && !Player.is-video: MenuItem {
+                    fit-content: true;
+                    icon-commands: Icons.expand;
+                    icon-viewbox: 640;
+                    text: @tr("Open Now Playing");
+                    clicked => { root.now-playing-requested(); playback-menu.close(); }
+                }
                 if !root.show-lyrics && !Player.is-video: MenuItem {
                     fit-content: true;
                     icon-commands: Icons.lyrics;
@@ -347,6 +358,7 @@ export component PlayerDock inherits Rectangle {
                     icon-viewbox: 640;
                     clicked => { root.equalizer-requested(); playback-menu.close(); }
                 }
+
                 if Player.has-track: MenuItem {
                     fit-content: true;
                     text: @tr("Copy link to track");
@@ -360,6 +372,7 @@ export component PlayerDock inherits Rectangle {
             }
         }
     }
+
     volume-popup := PopupWindow {
         x: Math.max(0px, root.volume-anchor-x - volume-view.preferred-width);
         y: root.volume-anchor-y - volume-view.preferred-height - Theme.spacing-xs;

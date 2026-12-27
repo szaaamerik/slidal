@@ -3,6 +3,8 @@ import { RepeatMode } from "../enums/index.slint";
 
 export enum QueueStatus { ready, loading, failed }
 
+export struct ArtworkFrame { backdrop: image, cover: image }
+
 export global Player {
     in-out property <Track> current-track;
     out property <bool> has-track: current-track.id != 0;
@@ -24,6 +26,16 @@ export global Player {
     in-out property <int> volume: 70;
     in-out property <float> progress: 0;
     in-out property <image> cover;
+    in property <image> now-playing-cover;
+    callback release-backdrop();
+    callback render-artwork(image, image, image, image, float, float, float, int) -> ArtworkFrame;
+    callback artwork-time() -> duration;
+    callback request-now-playing-cover(int);
+    in property <int> resolved-cover-album;
+    in property <image> motion-cover;
+    in-out property <bool> motion-cover-revealed;
+    callback request-motion-cover(int);
+    callback refresh-pointer(float, float);
     in-out property <string> title-line;
     in-out property <string> quality-label;
     in-out property <string> error;
@@ -52,6 +64,11 @@ export global Player {
     callback history-remove(int);
     callback queue-jump(int);
     callback queue-remove(int);
+    callback queue-revision() -> string;
+    callback queue-manual-count() -> int;
+    callback queue-move(int, int, string) -> bool;
     callback queue-clear();
+    callback queue-undo-clear() -> bool;
+    in property <bool> queue-can-undo-clear;
     callback queue-panel-opened();
 }

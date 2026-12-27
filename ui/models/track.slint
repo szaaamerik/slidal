@@ -1,13 +1,20 @@
 import { ArtistRef } from "./artist-ref.slint";
 
+export struct TrackArtwork {
+    href: string,
+    width: int,
+}
+
 export struct Track {
     id: int = 0,
+    queue-occurrence: int = 0,
     title: string = "",
     version: string = "",
     artists: [ArtistRef] = [],
     album: string = "",
     album-id: int = 0,
     cover-url: string = "",
+    artwork: [TrackArtwork],
     duration: int = 0,
     bpm: int = 0,
     musical-key: string = "",

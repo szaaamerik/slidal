@@ -7,8 +7,12 @@ export component ArtistLinks inherits Rectangle {
     in property <length> font-size: Theme.small-size;
     in property <int> font-weight: Theme.font-weight-medium;
     in property <color> text-color: Theme.text-secondary;
+    in property <bool> interactive: true;
+    in property <color> hover-color: Theme.text-primary;
 
     callback open-artist(ArtistRef);
+
+    private property <color> punctuation-color: root.interactive ? Theme.text-tertiary : root.text-color;
 
     preferred-width: chain.preferred-width;
     preferred-height: chain.preferred-height;
@@ -33,17 +37,28 @@ export component ArtistLinks inherits Rectangle {
                 if j > 0: Text {
                     text: ", ";
                     font-size: root.font-size;
-                    color: Theme.text-tertiary;
+                    color: root.punctuation-color;
                     vertical-alignment: center;
                     accessible-role: none;
                 }
 
-                LinkText {
+                if root.interactive: LinkText {
                     text: artist.name;
                     font-size: root.font-size;
                     font-weight: root.font-weight;
                     text-color: root.text-color;
+                    hover-color: root.hover-color;
                     clicked => { root.open-artist(artist); }
+                }
+
+                if !root.interactive: Text {
+                    text: artist.name;
+                    font-size: root.font-size;
+                    font-weight: root.font-weight;
+                    color: root.text-color;
+                    min-width: 0;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
 
@@ -56,7 +71,7 @@ export component ArtistLinks inherits Rectangle {
                 horizontal-alignment: left;
                 text: j == 0 ? "..." : ", ...";
                 font-size: root.font-size;
-                color: Theme.text-tertiary;
+                color: root.punctuation-color;
                 visible: !slot.fits;
                 accessible-role: none;
             }

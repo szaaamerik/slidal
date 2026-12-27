@@ -262,10 +262,17 @@ void PlaybackQueue::refill_context(const Track &current)
     }
 }
 
-void PlaybackQueue::remove_context_track(int track_id)
+void PlaybackQueue::assign_occurrence(Track &track)
+{
+    if (next_occurrence_ == std::numeric_limits<int>::max())
+        next_occurrence_ = 1;
+    track.queue_occurrence = next_occurrence_++;
+}
+
+void PlaybackQueue::remove_context_track(int occurrence)
 {
     const auto found = std::find_if(context_full_.begin(), context_full_.end(),
-                                    [track_id](const Track &track) { return track.id == track_id; });
+                                    [occurrence](const Track &track) { return track.queue_occurrence == occurrence; });
     if (found != context_full_.end())
         context_full_.erase(found);
 }
@@ -289,6 +296,8 @@ std::optional<Track> PlaybackQueue::replace(std::vector<Track> tracks, std::size
 {
     if (start_index >= tracks.size())
         return std::nullopt;
+    for (auto &track : tracks)
+        assign_occurrence(track);
     ++revision_;
     if (shuffled_request) {
         std::uniform_int_distribution<std::size_t> pick(0, tracks.size() - 1);
@@ -337,11 +346,11 @@ void PlaybackQueue::toggle_shuffle(const Track &current)
             std::unordered_map<int, std::size_t> order;
             order.reserve(context_full_.size());
             for (std::size_t i = 0; i < context_full_.size(); ++i)
-                order.emplace(context_full_[i].id, i);
+                order.emplace(context_full_[i].queue_occurrence, i);
             const std::size_t unknown = context_full_.size();
             std::stable_sort(region_begin, queue_.end(), [&order, unknown](const Track &a, const Track &b) {
-                const auto ia = order.find(a.id);
-                const auto ib = order.find(b.id);
+                const auto ia = order.find(a.queue_occurrence);
+                const auto ib = order.find(b.queue_occurrence);
                 const std::size_t position_a = ia != order.end() ? ia->second : unknown;
                 const std::size_t position_b = ib != order.end() ? ib->second : unknown;
                 return position_a < position_b;
@@ -389,10 +398,53 @@ std::optional<PlaybackQueue::Range> PlaybackQueue::remove(std::size_t index)
     if (index < manual_count_)
         --manual_count_;
     else
-        remove_context_track(queue_[index].id);
+        remove_context_track(queue_[index].queue_occurrence);
     queue_.erase(queue_.begin() + index);
     ++revision_;
     return Range{index, 1};
+}
+
+bool PlaybackQueue::move(std::size_t from, std::size_t to, std::uint64_t revision)
+{
+    if (revision != revision_ || from >= queue_.size() || to >= queue_.size() || from == to ||
+        (from < manual_count_) != (to < manual_count_))
+        return false;
+
+    std::vector<std::size_t> context_positions;
+    std::vector<bool> contextual(queue_.size(), false);
+    if (!shuffled_ && from >= manual_count_) {
+        auto cursor = context_full_.size();
+        for (auto index = queue_.size(); index > manual_count_ && cursor > 0;) {
+            --index;
+            auto candidate = cursor;
+            while (candidate > 0 && context_full_[candidate - 1].queue_occurrence != queue_[index].queue_occurrence)
+                --candidate;
+            if (candidate > 0) {
+                context_positions.push_back(candidate - 1);
+                contextual[index] = true;
+                cursor = candidate - 1;
+            }
+        }
+        std::reverse(context_positions.begin(), context_positions.end());
+    }
+
+    if (from < to) {
+        std::rotate(queue_.begin() + from, queue_.begin() + from + 1, queue_.begin() + to + 1);
+        std::rotate(contextual.begin() + from, contextual.begin() + from + 1, contextual.begin() + to + 1);
+    } else {
+        std::rotate(queue_.begin() + to, queue_.begin() + from, queue_.begin() + from + 1);
+        std::rotate(contextual.begin() + to, contextual.begin() + from, contextual.begin() + from + 1);
+    }
+
+    if (!context_positions.empty()) {
+        std::size_t position = 0;
+        for (std::size_t index = manual_count_; index < queue_.size() && position < context_positions.size(); ++index) {
+            if (contextual[index])
+                context_full_[context_positions[position++]] = queue_[index];
+        }
+    }
+    ++revision_;
+    return true;
 }
 
 void PlaybackQueue::reset(const Track *single)
@@ -406,10 +458,24 @@ void PlaybackQueue::reset(const Track *single)
     manual_count_ = 0;
 }
 
+bool PlaybackQueue::restore_upcoming(const Upcoming &snapshot, std::uint64_t cleared_revision)
+{
+    if (revision_ != cleared_revision)
+        return false;
+    ++revision_;
+    queue_ = snapshot.queue;
+    context_full_ = snapshot.context_full;
+    preceding_ = snapshot.preceding;
+    manual_count_ = snapshot.manual_count;
+    return true;
+}
+
 PlaybackQueue::Range PlaybackQueue::insert_manual(const Track &track, bool next)
 {
     const auto index = next ? 0 : manual_count_;
-    queue_.insert(queue_.begin() + index, track);
+    auto occurrence = track;
+    assign_occurrence(occurrence);
+    queue_.insert(queue_.begin() + index, std::move(occurrence));
     ++manual_count_;
     ++revision_;
     return {index, 1};
@@ -417,6 +483,8 @@ PlaybackQueue::Range PlaybackQueue::insert_manual(const Track &track, bool next)
 
 PlaybackQueue::Range PlaybackQueue::insert_manual(std::vector<Track> tracks)
 {
+    for (auto &track : tracks)
+        assign_occurrence(track);
     Range range{manual_count_, tracks.size()};
     queue_.insert(queue_.begin() + manual_count_, std::make_move_iterator(tracks.begin()),
                   std::make_move_iterator(tracks.end()));
@@ -427,6 +495,8 @@ PlaybackQueue::Range PlaybackQueue::insert_manual(std::vector<Track> tracks)
 
 PlaybackQueue::Range PlaybackQueue::append(std::vector<Track> tracks)
 {
+    for (auto &track : tracks)
+        assign_occurrence(track);
     Range range{queue_.size(), tracks.size()};
     queue_.insert(queue_.end(), std::make_move_iterator(tracks.begin()), std::make_move_iterator(tracks.end()));
     ++revision_;

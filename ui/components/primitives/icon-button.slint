@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Clickable } from "clickable.slint";
+import { PopupPanel } from "popup-panel.slint";
 
 export component IconButton inherits Clickable {
     in property <string> icon-commands;
@@ -12,9 +13,11 @@ export component IconButton inherits Clickable {
     in property <bool> compact: false;
     in property <bool> flat: false;
     in property <color> active-color: Theme.accent-bright;
+    in property <color> foreground: Theme.text-primary;
     in property <color> idle-color: Theme.text-secondary;
     in property <string> badge-text: "";
     in property <length> radius: Theme.radius-m;
+    in property <bool> show-tooltip: false;
 
     interactive: !root.is-disabled;
 
@@ -46,6 +49,21 @@ export component IconButton inherits Clickable {
     accessible-enabled: !root.is-disabled;
     accessible-action-default => { root.clicked(); }
 
+    if root.show-tooltip && !root.is-disabled: Tooltip {
+        PopupPanel {
+            HorizontalLayout {
+                padding: Theme.spacing-sm;
+
+                Text {
+                    text: root.label;
+                    font-size: Theme.small-size;
+                    color: Theme.text-primary;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
     Path {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -58,8 +76,8 @@ export component IconButton inherits Clickable {
         fill: root.is-active
             ? root.active-color
             : root.prominent
-                ? Theme.text-primary
-                : (root.has-hover ? Theme.text-primary : root.idle-color);
+                ? root.foreground
+                : (root.has-hover ? root.foreground : root.idle-color);
     }
 
     if root.badge-text != "" : Rectangle {

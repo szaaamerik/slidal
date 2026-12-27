@@ -2,6 +2,8 @@ import { LyricRow } from "../models/index.slint";
 
 export global Lyrics {
     in-out property <bool> visible: false;
+    in property <bool> expanded: false;
+    out property <bool> requested: visible || expanded;
     in-out property <bool> loading: false;
     in-out property <string> error;
     in-out property <[LyricRow]> lines;

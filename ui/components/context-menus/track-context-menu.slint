@@ -1,6 +1,11 @@
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Theme } from "../../theme.slint";
-import { Navigation, Notifier, Player, PlaylistPicker } from "../../states/index.slint";
+import {
+    Navigation,
+    Notifier,
+    Player,
+    PlaylistPicker,
+} from "../../states/index.slint";
 import { NotificationSeverity } from "../../enums/index.slint";
 import { Icons } from "../../icons.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
@@ -16,126 +21,150 @@ export component TrackContextMenu inherits PopupWindow {
     in property <bool> open-up: false;
     in property <bool> show-tidal-listing: false;
 
+    in property <bool> queue-actions: true;
+    in property <string> clear-label: "";
+    in property <length> height-limit: 100000px;
+
     callback open-artist(ArtistRef);
     callback open-album(int);
     callback remove;
+    callback navigated;
+    callback clear;
 
     width: Theme.menu-width;
-    height: menu-layout.preferred-height;
+    height: Math.min(menu-layout.preferred-height, root.height-limit);
     forward-focus: add-to-playlist-item;
     x: root.anchor-x;
     y: root.open-up
-        ? root.anchor-y - menu-layout.preferred-height - Theme.spacing-xs
+        ? root.anchor-y - self.height - Theme.spacing-xs
         : root.anchor-y;
 
     PopupPanel {
         width: 100%;
         height: 100%;
 
-        menu-layout := VerticalLayout {
-            padding: Theme.spacing-sm;
-            spacing: Theme.spacing-xs;
+        Flickable {
+            width: 100%;
+            height: 100%;
+            content-height: menu-layout.preferred-height;
 
-            if root.song.track.purchase-only || root.show-tidal-listing: MenuItem {
-                text: @tr("View on TIDAL");
-                icon-commands: Icons.share;
-                icon-viewbox: 640;
-                clicked => {
-                    if (!Platform.open-url("https://tidal.com/track/" + root.song.track.id)) {
-                        Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
+            menu-layout := VerticalLayout {
+                height: self.preferred-height;
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                if root.song.track.purchase-only || root.show-tidal-listing: MenuItem {
+                    text: @tr("View on TIDAL");
+                    icon-commands: Icons.share;
+                    icon-viewbox: 640;
+                    clicked => {
+                        if (!Platform.open-url("https://tidal.com/track/" + root.song.track.id)) {
+                            Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
+                        }
+                        root.close();
                     }
-                    root.close();
                 }
-            }
 
-            play-next-item := MenuItem {
-                text: @tr("Play next");
-                icon-commands: Icons.play;
-                icon-viewbox: 640;
-                clicked => {
-                    Player.play-next(root.song);
-                    root.close();
+                if root.queue-actions: MenuItem {
+                    text: @tr("Play next");
+                    icon-commands: Icons.play;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Player.play-next(root.song);
+                        root.close();
+                    }
                 }
-            }
 
-            MenuItem {
-                text: @tr("Add to queue");
-                icon-commands: Icons.queue;
-                icon-viewbox: 640;
-                clicked => {
-                    Player.add-to-queue(root.song);
-                    root.close();
+                if root.queue-actions: MenuItem {
+                    text: @tr("Add to queue");
+                    icon-commands: Icons.queue;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Player.add-to-queue(root.song);
+                        root.close();
+                    }
                 }
-            }
 
-            if !root.song.track.is-video: MenuItem {
-                text: @tr("Track radio");
-                icon-commands: Icons.mixes-radio;
-                icon-viewbox: 640;
-                clicked => {
-                    Navigation.open-track-radio(root.song);
-                    root.close();
+                if !root.song.track.is-video: MenuItem {
+                    text: @tr("Track radio");
+                    icon-commands: Icons.mixes-radio;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Navigation.open-track-radio(root.song);
+                        root.navigated();
+                        root.close();
+                    }
                 }
-            }
 
-            add-to-playlist-item := MenuItem {
-                text: @tr("Add to playlist");
-                icon-commands: Icons.plus;
-                icon-viewbox: 640;
-                clicked => {
-                    root.close();
-                    PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
+                add-to-playlist-item := MenuItem {
+                    text: @tr("Add to playlist");
+                    icon-commands: Icons.plus;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.close();
+                        PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
+                    }
                 }
-            }
 
-            MenuItem {
-                text: @tr("Copy link");
-                icon-commands: Icons.share;
-                icon-viewbox: 640;
-                clicked => {
-                    Player.share-track(root.song.track.id, root.song.track.is-video);
-                    root.close();
+                MenuItem {
+                    text: @tr("Copy link");
+                    icon-commands: Icons.share;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Player.share-track(root.song.track.id, root.song.track.is-video);
+                        root.close();
+                    }
                 }
-            }
 
-            if !root.song.track.is-video && root.song.track.id > 0: MenuItem {
-                text: @tr("View credits");
-                icon-commands: Icons.circle-info;
-                icon-viewbox: 640;
-                clicked => {
-                    Navigation.open-track-credits(root.song.track.id, root.song.track.title);
-                    root.close();
+                if !root.song.track.is-video && root.song.track.id > 0: MenuItem {
+                    text: @tr("View credits");
+                    icon-commands: Icons.circle-info;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Navigation.open-track-credits(root.song.track.id, root.song.track.title);
+                        root.navigated();
+                        root.close();
+                    }
                 }
-            }
 
-            if root.song.track.artists.length > 0: MenuItem {
-                text: @tr("Go to artist");
-                icon-commands: Icons.account;
-                icon-viewbox: 640;
-                clicked => {
-                    root.open-artist(root.song.track.artists[0]);
-                    root.close();
+                if root.song.track.artists.length > 0: MenuItem {
+                    text: @tr("Go to artist");
+                    icon-commands: Icons.account;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.open-artist(root.song.track.artists[0]);
+                        root.close();
+                    }
                 }
-            }
 
-            if root.song.track.album-id > 0: MenuItem {
-                text: @tr("Go to album");
-                icon-commands: Icons.albums;
-                icon-viewbox: 640;
-                clicked => {
-                    root.open-album(root.song.track.album-id);
-                    root.close();
+                if root.song.track.album-id > 0: MenuItem {
+                    text: @tr("Go to album");
+                    icon-commands: Icons.albums;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.open-album(root.song.track.album-id);
+                        root.close();
+                    }
                 }
-            }
 
-            if root.removable: MenuItem {
-                text: root.remove-label;
-                danger: true;
-                icon-commands: Icons.cancel;
-                icon-viewbox: 640;
-                clicked => {
-                    root.remove();
-                    root.close();
+                if root.removable: MenuItem {
+                    text: root.remove-label;
+                    danger: true;
+                    icon-commands: Icons.cancel;
+                    icon-viewbox: 640;
+                    clicked => {
+                        root.remove();
+                        root.close();
+                    }
+                }
+
+                if root.clear-label != "": MenuItem {
+                    text: root.clear-label;
+                    danger: true;
+                    clicked => {
+                        root.clear();
+                        root.close();
+                    }
                 }
             }
         }

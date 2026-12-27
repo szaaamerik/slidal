@@ -9,25 +9,65 @@ export component LyricLineView inherits Clickable {
     in property <bool> is-active;
     in property <bool> is-past;
     in property <bool> right-to-left;
+    in property <bool> expanded: false;
+    in property <length> lyric-size: Theme.active-lyric-size;
+    in property <length> viewport-offset;
+    in property <length> viewport-height;
+    in property <length> edge-height;
+    in property <bool> reduce-motion: false;
+    in property <length> slot-y;
+    in property <int> distance;
+    in property <bool> following;
+
+    private property <bool> tracking: root.expanded && root.following;
+    private property <int> depth: Math.clamp(root.distance, 0, 4);
+    private property <float> brightness: root.is-active || root.focus-visible ? 1
+        : !root.tracking ? 0.68
+        : root.is-past ? 0
+        : root.depth == 1 ? 0.38 : root.depth == 2 ? 0.24 : root.depth == 3 ? 0.12 : 0.06;
+    animate brightness {
+        duration: root.is-past && !root.reduce-motion ? Theme.lyric-exit : Theme.lyric-focus;
+        enabled: root.expanded && root.following && !root.is-gap;
+        easing: root.is-past ? cubic-bezier(0.25, 0.55, 0.45, 1) : ease-in-out;
+    }
+
+    private property <float> zoom: !root.tracking || root.is-active ? 1
+        : root.is-past ? 0.95 : 0.97 - root.depth * 0.01;
+    animate zoom {
+        duration: Theme.lyric-focus;
+        enabled: root.tracking && !root.reduce-motion && !root.is-gap;
+        easing: ease-out;
+    }
+
+    private property <length> text-width: max(0px, root.width - 2 * Theme.spacing-lg);
+    private property <length> reading-anchor: root.slot-y;
+    private property <length> viewport-center: root.slot-y + root.y + root.height / 2 + root.viewport-offset;
+    private property <length> distance-to-edge: min(root.viewport-center, root.viewport-height - root.viewport-center);
+    private property <length> fade-end: min(Theme.spacing-lg, root.edge-height / 3);
+    private property <float> edge-visibility: root.expanded && root.edge-height > 0px
+        ? Math.clamp((root.distance-to-edge - root.fade-end) / (root.edge-height - root.fade-end), 0, 1)
+        : 1;
+
+    opacity: root.edge-visibility * root.edge-visibility * (3 - 2 * root.edge-visibility);
 
     callback activated(int);
     callback became-active(length);
 
     preferred-height: root.is-gap
         ? Theme.control-xl
-        : Math.max(Theme.control-xl, lyric-label.preferred-height + 2 * Theme.spacing-sm);
+        : Math.max(Theme.control-xl, lyric-label.preferred-height + (root.expanded ? Theme.spacing-lg : 2 * Theme.spacing-sm));
 
+    init => { root.report-geometry(); }
     changed is-active => { root.report-geometry(); }
-    changed y => { root.report-geometry(); }
-    changed height => { root.report-geometry(); }
+    changed reading-anchor => { root.report-geometry(); }
 
     function report-geometry() {
-        if root.is-active && !root.is-gap {
-            root.became-active(root.y);
+        if root.is-active {
+            root.became-active(root.reading-anchor);
         }
     }
 
-    interactive: !root.is-gap;
+    interactive: !root.is-gap && (!root.tracking || !root.is-past);
     border-radius: Theme.radius-s;
     accessible-role: button;
     accessible-label: root.lyric-text;
@@ -47,19 +87,63 @@ export component LyricLineView inherits Clickable {
         fill: Theme.text-tertiary;
     }
 
+    if root.expanded && root.is-active && !root.is-gap && root.edge-visibility > 0: Rectangle {
+        width: 100%;
+        height: 100%;
+
+        Text {
+            x: lyric-label.x;
+            width: lyric-label.width;
+            height: lyric-label.height;
+            text: lyric-label.text;
+            font-size: lyric-label.font-size;
+            font-weight: lyric-label.font-weight;
+            transform-origin: lyric-label.transform-origin;
+            transform-scale: root.zoom;
+            color: Theme.lyric-glow;
+            wrap: lyric-label.wrap;
+            overflow: lyric-label.overflow;
+            horizontal-alignment: lyric-label.horizontal-alignment;
+            vertical-alignment: lyric-label.vertical-alignment;
+        }
+
+        Rectangle {
+            backdrop-blur: root.lyric-size * Theme.lyric-glow-ratio;
+        }
+    }
+
     lyric-label := Text {
-        x: Theme.spacing-lg;
-        width: parent.width - 2 * Theme.spacing-lg;
+        x: root.expanded && root.right-to-left ? root.width - Theme.spacing-lg - self.width : Theme.spacing-lg;
+        width: root.text-width;
         height: 100%;
         visible: !root.is-gap;
         text: root.lyric-text;
-        font-size: Theme.section-size;
-        color: root.is-active || root.has-hover || root.focus-visible ? Theme.text-primary
+        font-size: root.expanded ? root.lyric-size : Theme.section-size;
+        font-weight: root.expanded ? Theme.font-weight-bold : Theme.font-weight-body;
+        transform-origin: { x: root.right-to-left ? self.width : 0px, y: self.height / 2 };
+        transform-scale: root.zoom;
+        color: root.expanded ? Theme.playback-ink.with-alpha(root.focus-visible ? 1 : root.brightness)
+            : root.focus-visible ? Theme.text-primary
+            : root.is-active || root.has-hover ? Theme.text-primary
             : root.is-past ? Theme.text-secondary
             : Theme.text-tertiary;
         wrap: word-wrap;
         overflow: elide;
         horizontal-alignment: root.right-to-left ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
         vertical-alignment: center;
+    }
+
+    private property <length> softness: !root.tracking || root.reduce-motion || root.is-active ? 0px
+        : (root.is-past ? 2.5px : min(3.5px, root.depth * 1px)) * (root.lyric-size / Theme.active-lyric-size);
+    animate softness {
+        duration: Theme.lyric-focus;
+        enabled: root.tracking && !root.is-active && !root.reduce-motion && !root.is-gap;
+        easing: ease-out;
+    }
+
+    if root.softness > 0px && root.edge-visibility > 0 && root.brightness > 0: Rectangle {
+        width: 100%;
+        height: 100%;
+        backdrop-blur: root.softness;
     }
 }

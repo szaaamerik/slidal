@@ -1,5 +1,6 @@
 export global FocusCues {
     in-out property <bool> keyboard;
+    in-out property <bool> window-active: true;
 
     public function pointer-event(event: PointerEvent) {
         if event.kind == PointerEventKind.down {
@@ -20,10 +21,17 @@ export component ControlFocusScope inherits FocusScope {
     out property <bool> focus-visible: self.has-focus && FocusCues.keyboard;
 
     focus-gained(reason) => {
+        FocusCues.window-active = true;
         if reason == FocusReason.tab-navigation {
             FocusCues.keyboard = true;
         } else if reason == FocusReason.pointer-click {
             FocusCues.keyboard = false;
+        }
+    }
+
+    focus-lost(reason) => {
+        if reason == FocusReason.window-activation {
+            FocusCues.window-active = false;
         }
     }
 

@@ -118,8 +118,10 @@ void ConnectQueue::enrich(std::size_t first, const std::vector<tidal::Track> &tr
         if (std::string_view(row.item_id) != catalog.item_id || row.track.id != catalog.id)
             continue;
         auto song = to_song(catalog);
-        if (song.track.cover_url.empty())
+        if (song.track.cover_url.empty()) {
             song.track.cover_url = row.track.cover_url;
+            song.track.artwork = row.track.artwork;
+        }
         row.track = song.track;
         model_.enrich(index, std::move(song));
         if (index == 0)

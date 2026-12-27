@@ -62,9 +62,12 @@ std::optional<tidal::fav_kind> card_favorite_kind(MediaKind kind)
 }
 
 #ifdef _WIN32
-LRESULT CALLBACK resize_corner_subclass(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
-                                        UINT_PTR subclass_id, DWORD_PTR)
+LRESULT CALLBACK window_frame_subclass(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
+                                       UINT_PTR subclass_id, DWORD_PTR)
 {
+    // winit clips a maximized frameless window to the work area even while it is fullscreen
+    if (message == WM_NCCALCSIZE && wparam && IsZoomed(hwnd) && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) != WS_CAPTION)
+        return 0;
     if (message == WM_NCHITTEST && !IsZoomed(hwnd) && !GetCapture()
         && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
         POINT cursor{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
@@ -78,7 +81,7 @@ LRESULT CALLBACK resize_corner_subclass(HWND hwnd, UINT message, WPARAM wparam, 
         }
     }
     if (message == WM_NCDESTROY)
-        RemoveWindowSubclass(hwnd, resize_corner_subclass, subclass_id);
+        RemoveWindowSubclass(hwnd, window_frame_subclass, subclass_id);
     return DefSubclassProc(hwnd, message, wparam, lparam);
 }
 #endif
@@ -253,7 +256,7 @@ void AppWindowController::apply_window_chrome()
             const HWND hwnd = window_->window().win32_hwnd();
             if (!hwnd)
                 return;
-            SetWindowSubclass(hwnd, resize_corner_subclass, 0, 0);
+            SetWindowSubclass(hwnd, window_frame_subclass, 0, 0);
             const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUND;
             window_->set_rounded_corners(SUCCEEDED(DwmSetWindowAttribute(
                 hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference))));
@@ -325,7 +328,7 @@ void AppWindowController::restore_window_geometry()
 void AppWindowController::save_window_geometry()
 {
     const slint::Window &win = window_->window();
-    if (win.is_minimized())
+    if (win.is_minimized() || win.is_fullscreen())
         return;
 
     if (win.is_maximized()) {
@@ -373,12 +376,20 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 {
     apply_window_chrome();
     restore_window_geometry();
+#ifdef _WIN32
+    window_->on_reduce_lyric_motion([] {
+        BOOL animations_enabled = TRUE;
+        return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations_enabled, 0) && !animations_enabled;
+    });
+#endif
     window_->on_minimize_requested([this] {
         auto &window = window_->window();
 #ifdef __linux__
         // Wayland does not report dock restores, so clear Slint's cached minimize state.
-        if (window.wayland_surface())
+        if (window.wayland_surface()) {
+            window_->set_suspend_on_minimize(false);
             window.set_minimized(false);
+        }
 #endif
         window.set_minimized(true);
     });
@@ -737,6 +748,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 const auto track_id = parse_track_id(id);
                 if (!track_id)
                     return;
+                albums_.set_track_favorite(*track_id, favorite, true);
                 library_.set_video_favorite(*track_id, favorite);
                 feed_module_.set_track_favorite(*track_id, favorite, true);
                 radio_.set_song_favorite(*track_id, favorite, true);
@@ -748,7 +760,6 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 break;
             case tidal::fav_kind::artist:
                 artists_.set_following(id, favorite);
-                albums_.set_track_favorite(*track_id, favorite, true);
                 break;
             case tidal::fav_kind::playlist:
                 library_.set_playlist_favorite(id, favorite);
@@ -761,22 +772,22 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](tidal::fav_kind kind) {
             switch (kind) {
             case tidal::fav_kind::track:
-                albums_.refresh_favorites(kind);
                 artists_.refresh_favorites(kind);
                 search_.refresh_favorites();
                 [[fallthrough]];
             case tidal::fav_kind::video:
+                albums_.refresh_favorites(kind);
                 library_.refresh_favorites(kind);
                 player_.refresh_favorite();
                 radio_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::album:
+                albums_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::artist:
                 artists_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::playlist:
-                albums_.refresh_favorites(kind);
                 library_.refresh_favorites(kind);
                 radio_.refresh_favorites(kind);
                 break;

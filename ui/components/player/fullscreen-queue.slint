@@ -1,0 +1,834 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { ControlFocusScope, FocusCues } from "../../focus-cues.slint";
+import { Format } from "../../format.slint";
+import { ArtistRef, Song } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { Player } from "../../states/index.slint";
+import { QueueStatus } from "../../states/player.slint";
+import { Clickable } from "../primitives/clickable.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { ListView } from "../primitives/list-view.slint";
+import { TrackContextMenu } from "../context-menus/track-context-menu.slint";
+import { ContextLink } from "context-link.slint";
+import { SongInfo } from "../media/song-info.slint";
+
+component QueueRowContent inherits HorizontalLayout {
+    in property <Song> song;
+    in property <string> warning;
+    in property <image> cover: root.song.cover;
+
+    padding-left: Theme.spacing-xs;
+    padding-right: Theme.spacing-sm;
+    spacing: Theme.spacing-sm;
+    cross-axis-alignment: center;
+
+    SongInfo {
+        cover: root.cover;
+        bordered: false;
+        artist-links: false;
+        track: root.song.track;
+        artists: root.warning == "" ? root.song.track.artists : [];
+        subtitle: root.warning;
+        title-color: Theme.playback-ink;
+        subtitle-color: Theme.playback-ink.with-alpha(0.76);
+        badge-color: Theme.playback-ink.with-alpha(0.76);
+        badge-border-color: Theme.playback-ink.with-alpha(0.24);
+    }
+
+    Rectangle {
+        width: 2 * Theme.control-sm + Theme.spacing-xs;
+        height: Theme.control-sm;
+
+        @children
+    }
+}
+
+component SectionTitle inherits Text {
+    color: Theme.playback-ink;
+    font-size: Theme.body-size;
+    font-weight: Theme.font-weight-semibold;
+    vertical-alignment: center;
+}
+
+export component FullscreenQueue inherits Rectangle {
+    in property <bool> reduce-motion: false;
+    in-out property <length> scroll-offset;
+    in property <length> menu-max-height: 100000px;
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
+    callback navigated();
+
+    private property <Song> menu-song;
+    private property <int> menu-row: -1;
+    private property <int> menu-index: -1;
+    private property <string> menu-revision;
+    private property <bool> menu-on-queue: false;
+    private property <bool> menu-on-history: false;
+    private property <length> menu-x;
+    private property <length> menu-y;
+    private property <bool> compact: root.height < 3 * Theme.control-xl + Theme.control-sm;
+    private property <int> boundary: 0;
+    private property <int> selected: -1;
+    private property <length> row-height: Theme.control-xl;
+    private property <length> row-pitch: root.row-height + Theme.spacing-xs;
+    private property <int> queue-count: Player.queue.length;
+    private property <int> history-count: Player.history.length;
+    private property <bool> show-status: Player.queue-status != QueueStatus.ready || root.queue-count == 0;
+    private property <int> now-header: root.history-count > 0 ? root.history-count + 1 : 0;
+    private property <int> upcoming-header: root.now-header + (Player.has-track ? 2 : 0);
+    private property <int> first: root.upcoming-header + (root.show-status ? 2 : 1);
+    private property <length> header-inset: root.row-pitch - Theme.control-sm;
+    private property <bool> anchor-to-tracks: root.compact && !root.show-status;
+    private property <int> anchor-row: root.anchor-to-tracks ? root.first : root.compact ? root.upcoming-header : Player.has-track ? root.now-header : root.upcoming-header;
+    private property <length> anchor: root.anchor-row * root.row-pitch + (root.anchor-to-tracks ? 0px : root.header-inset);
+    private property <length> applied-anchor;
+    private property <bool> placed: false;
+    private property <int> drag-from: -1;
+    private property <int> drag-to: -1;
+    private property <string> drag-revision;
+    private property <length> drag-y;
+    private property <length> grab-offset;
+    private property <length> press-x;
+    private property <length> press-y;
+    private property <bool> moved: false;
+    private property <bool> lifted: false;
+    private property <bool> returning: false;
+    private property <bool> drop-valid: true;
+    private property <Song> lifted-song;
+    private property <int> focus-request: 0;
+    private property <int> undo-from;
+    private property <int> undo-to;
+    private property <string> undo-revision;
+
+    init => {
+        root.boundary = Player.queue-manual-count();
+        place.running = true;
+    }
+    changed first => {
+        track-menu.close();
+        root.end-drag();
+    }
+    changed queue-count => {
+        root.boundary = Player.queue-manual-count();
+        track-menu.close();
+        root.end-drag();
+    }
+
+    function end-drag() {
+        root.lifted = false;
+        root.returning = false;
+        root.drop-valid = true;
+        root.drag-from = -1;
+        root.drag-to = -1;
+    }
+
+    place := Timer {
+        interval: 0ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.applied-anchor = root.anchor;
+            scroll.content-y = -max(0px, root.anchor + root.scroll-offset);
+            root.placed = true;
+        }
+    }
+
+    changed anchor => {
+        if root.placed {
+            let delta = root.anchor - root.applied-anchor;
+            root.applied-anchor = root.anchor;
+            scroll.content-y = min(0px, scroll.content-y - delta);
+        }
+    }
+
+    VerticalLayout {
+        list-focus := FocusScope {
+            private property <int> row-under-pointer: scroll.pointer-over && scroll.pointer-y >= scroll.content-y
+                ? floor((scroll.pointer-y - scroll.content-y) / root.row-pitch) : -1;
+            private property <int> pointer-row: self.row-under-pointer >= 0 && self.inside(self.row-under-pointer)
+                ? self.row-under-pointer : -1;
+            private property <int> pointer-entry: self.pointer-row >= root.first
+                && self.pointer-row < root.first + root.queue-count ? self.pointer-row - root.first : -1;
+            private property <bool> pointer-on-history: self.pointer-row > 0 && self.pointer-row < root.now-header;
+            private property <int> hovered-row: scroll.pointer-pressed || root.drag-from >= 0 ? -1 : self.pointer-row;
+            private property <bool> pointer-pressed: scroll.pointer-pressed;
+            private property <int> history-focus: -1;
+            private property <length> origin: scroll.content-y + root.first * root.row-pitch;
+            private property <length> scroll-y: scroll.content-y;
+            private property <float> top-fade: clamp(min(-scroll.content-y,
+                abs(-scroll.content-y - root.applied-anchor)) / root.row-pitch, 0, 1);
+            private property <float> bottom-fade: clamp(-self.room-below(root.first + root.queue-count - 1)
+                / (2 * root.row-pitch), 0, 1);
+
+            changed scroll-y => {
+                if root.placed {
+                    root.scroll-offset = -scroll.content-y - root.applied-anchor;
+                }
+            }
+
+            changed pointer-pressed => {
+                if !self.pointer-pressed {
+                    self.cancel-drag();
+                }
+            }
+
+            function scroll-into-view(index: int) {
+                let top = (root.first + index) * root.row-pitch;
+                if top < -scroll.content-y { scroll.content-y = -top; }
+                if top + root.row-height > -scroll.content-y + scroll.visible-height {
+                    scroll.content-y = -(top + root.row-height - scroll.visible-height);
+                }
+            }
+
+            function group-first(index: int) -> int {
+                return index < root.boundary ? 0 : root.boundary;
+            }
+
+            function group-last(index: int) -> int {
+                return index < root.boundary ? root.boundary - 1 : Player.queue.length - 1;
+            }
+
+            function commit-move(from: int, to: int, revision: string) -> bool {
+                if !Player.queue-move(from, to, revision) {
+                    return false;
+                }
+                root.selected = to;
+                root.focus-request += 1;
+                root.undo-from = to;
+                root.undo-to = from;
+                root.undo-revision = Player.queue-revision();
+                return true;
+            }
+
+            function undo-move() {
+                if root.undo-revision == Player.queue-revision()
+                    && self.commit-move(root.undo-from, root.undo-to, root.undo-revision) {
+                    root.undo-revision = "";
+                    self.scroll-into-view(root.selected);
+                }
+            }
+
+            pure function is-header(row: int) -> bool {
+                return row == root.upcoming-header || (Player.has-track && row == root.now-header)
+                    || (root.history-count > 0 && row == 0);
+            }
+
+            pure function painted-top(row: int) -> length {
+                return row * root.row-pitch + scroll.content-y + (self.is-header(row) ? root.header-inset : 0px);
+            }
+
+            pure function room-below(row: int) -> length {
+                return scroll.visible-height - row * root.row-pitch - scroll.content-y
+                    - (self.is-header(row) ? root.row-pitch : root.row-height);
+            }
+
+            pure function inside(row: int) -> bool {
+                return self.painted-top(row) > -1px && self.room-below(row) > -1px;
+            }
+
+            pure function edge-opacity(row: int) -> float {
+                let room = self.room-below(row);
+                let fall = clamp(room
+                    / max(1px, min(5 * root.row-pitch, scroll.visible-height * 0.6)), 0, 1);
+                let rise = clamp(self.painted-top(row)
+                    / max(1px, min(2 * root.row-pitch, scroll.visible-height / 4)), 0, 1);
+                let sliced-above = clamp(1 + self.painted-top(row) / Theme.spacing-md, 0, 1);
+                let sliced-below = clamp(1 + room / Theme.spacing-md, 0, 1);
+                let above = sliced-above * (1 - self.top-fade * (1 - Theme.opacity-edge) * (1 - rise));
+                let below = sliced-below * (1 - self.bottom-fade * (1 - fall * fall * (3 - 2 * fall)));
+                return min(below, above);
+            }
+
+            function open-menu(row: int, x: length, y: length) {
+                let on-queue = row >= root.first && row < root.first + root.queue-count;
+                let on-history = row > 0 && row < root.now-header;
+                let on-current = Player.has-track && row == root.now-header + 1;
+                if !on-queue && !on-history && !on-current {
+                    return;
+                }
+                root.boundary = Player.queue-manual-count();
+                root.menu-row = row;
+                root.menu-on-queue = on-queue;
+                root.menu-on-history = on-history;
+                root.menu-index = on-queue ? row - root.first : on-history ? row - 1 : -1;
+                root.menu-revision = Player.queue-revision();
+                if on-queue {
+                    root.menu-song = Player.queue[row - root.first];
+                } else if on-history {
+                    root.menu-song = Player.history[row - 1];
+                } else {
+                    root.menu-song = { track: Player.current-track, cover: Player.cover };
+                }
+                root.menu-x = min(x, root.width - Theme.menu-width);
+                root.menu-y = y;
+                track-menu.show();
+            }
+
+            function open-row-menu(row: int) {
+                self.open-menu(row, root.width - Theme.menu-width,
+                    scroll.content-y + row * root.row-pitch + root.row-height);
+            }
+
+            function step-selected(delta: int) {
+                root.boundary = Player.queue-manual-count();
+                let from = root.selected;
+                let to = from + delta;
+                if from >= 0 && from < Player.queue.length && to >= self.group-first(from) && to <= self.group-last(from)
+                    && self.commit-move(from, to, Player.queue-revision()) {
+                    self.scroll-into-view(to);
+                }
+            }
+
+            function cancel-drag() {
+                if root.drag-from < 0 || root.returning {
+                    return;
+                }
+                root.selected = root.drag-from;
+                self.scroll-into-view(root.selected);
+                root.focus-request += 1;
+                if root.lifted && !root.reduce-motion {
+                    root.drag-to = root.drag-from;
+                    root.returning = true;
+                } else {
+                    root.end-drag();
+                }
+            }
+
+            function update-target() {
+                let slot = clamp(round((root.drag-y - root.grab-offset - self.origin) / root.row-pitch),
+                    0, Player.queue.length - 1);
+                root.drop-valid = (slot < root.boundary) == (root.drag-from < root.boundary);
+                root.drag-to = root.drop-valid ? slot : root.drag-from;
+            }
+
+            function auto-scroll() {
+                let zone = min(Theme.control-lg, scroll.visible-height / 4);
+                let above = zone - root.drag-y;
+                let below = root.drag-y - (scroll.visible-height - zone);
+                let depth = max(above, below);
+                if depth > 0px {
+                    let step = round((Theme.spacing-xs
+                        + (Theme.spacing-lg - Theme.spacing-xs) * min(1, depth / zone)) / 1px) * 1px;
+                    if above > below {
+                        scroll.content-y = min(0px, scroll.content-y + step);
+                    } else {
+                        scroll.content-y = max(min(0px, scroll.visible-height - scroll.content-height),
+                            scroll.content-y - step);
+                    }
+                }
+            }
+
+            function press() {
+                let index = floor((scroll.pointer-y - self.origin) / root.row-pitch);
+                if index >= 0 && index < Player.queue.length && self.inside(root.first + index) {
+                    root.boundary = Player.queue-manual-count();
+                    root.press-x = scroll.pointer-x;
+                    root.press-y = scroll.pointer-y;
+                    root.drag-y = scroll.pointer-y;
+                    root.grab-offset = scroll.pointer-y - self.origin - index * root.row-pitch;
+                    root.drag-revision = Player.queue-revision();
+                    root.moved = false;
+                    root.drag-to = index;
+                    root.drag-from = index;
+                    self.focus();
+                }
+            }
+
+            function drag() {
+                root.drag-y = scroll.pointer-y;
+                if !root.moved && (abs(scroll.pointer-x - root.press-x) >= Theme.drag-threshold
+                    || abs(scroll.pointer-y - root.press-y) >= Theme.drag-threshold) {
+                    root.moved = true;
+                    if Player.queue-editable {
+                        root.lifted-song = Player.queue[root.drag-from];
+                        root.lifted = true;
+                    }
+                }
+                if root.lifted {
+                    self.update-target();
+                }
+            }
+
+            function click() {
+                let index = root.drag-from;
+                let current = !root.moved && Player.queue-revision() == root.drag-revision;
+                root.end-drag();
+                if current {
+                    root.selected = index;
+                    root.focus-request += 1;
+                    if Player.queue-can-jump {
+                        Player.queue-jump(index);
+                    }
+                }
+            }
+
+            function drop() {
+                root.drag-y = scroll.pointer-y;
+                self.update-target();
+                if !root.drop-valid {
+                    self.cancel-drag();
+                } else {
+                    let from = root.drag-from;
+                    let to = root.drag-to;
+                    let revision = root.drag-revision;
+                    root.end-drag();
+                    if from != to {
+                        self.commit-move(from, to, revision);
+                    }
+                }
+            }
+
+            capture-key-pressed(event) => {
+                if event.text == Key.Escape && root.drag-from >= 0 {
+                    FocusCues.key-pressed(event);
+                    self.cancel-drag();
+                    accept
+                } else if (event.text == Key.UpArrow || event.text == Key.DownArrow) && root.queue-count > 0
+                    && self.history-focus < 0 && !event.modifiers.control && !event.modifiers.meta {
+                    FocusCues.key-pressed(event);
+                    let delta = event.text == Key.UpArrow ? -1 : 1;
+                    if root.drag-from < 0 {
+                        if event.modifiers.alt {
+                            self.step-selected(delta);
+                        } else {
+                            root.selected = clamp(root.selected < 0 ? 0 : root.selected + delta, 0, Player.queue.length - 1);
+                            self.scroll-into-view(root.selected);
+                        }
+                    }
+                    accept
+                } else if event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta
+                    && event.text.to-lowercase() == "z" && root.drag-from < 0
+                    && root.undo-revision != "" && root.undo-revision == Player.queue-revision() {
+                    FocusCues.key-pressed(event);
+                    self.undo-move();
+                    accept
+                } else {
+                    reject
+                }
+            }
+
+            Rectangle {
+                opacity: root.lifted ? Theme.opacity-dim : 1;
+
+                scroll := ListView {
+                    content-width: self.visible-width;
+                    pointer-cursor: root.lifted && !root.returning
+                        ? (root.drop-valid ? MouseCursor.grabbing : MouseCursor.not-allowed)
+                        : list-focus.pointer-on-history || (list-focus.pointer-entry >= 0 && Player.queue-can-jump)
+                        ? MouseCursor.pointer : MouseCursor.default;
+
+                    pointer-event(event) => {
+                        FocusCues.pointer-event(event);
+                        if event.kind == PointerEventKind.down && event.button == PointerEventButton.left
+                            && root.drag-from < 0 {
+                            list-focus.press();
+                        } else if event.kind == PointerEventKind.up && event.button == PointerEventButton.right
+                            && root.drag-from < 0 {
+                            list-focus.open-menu(list-focus.pointer-row, scroll.pointer-x, scroll.pointer-y);
+                        } else if root.drag-from < 0 || root.returning {
+                            return;
+                        } else if event.kind == PointerEventKind.move {
+                            list-focus.drag();
+                        } else if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                            if root.lifted {
+                                list-focus.drop();
+                            } else {
+                                list-focus.click();
+                            }
+                        } else if event.kind == PointerEventKind.cancel {
+                            list-focus.cancel-drag();
+                        }
+                    }
+
+                    for row in max(root.first + root.queue-count,
+                        root.anchor-row + ceil((self.visible-height + root.header-inset) / root.row-pitch)): slot := Rectangle {
+                        private property <bool> in-use: false;
+                        height: root.row-pitch;
+                        opacity: (self.in-use || list-focus.hovered-row == row) && list-focus.inside(row) ? 1
+                            : list-focus.edge-opacity(row);
+
+                        if Player.has-track && row == root.now-header: HorizontalLayout {
+                            y: root.header-inset;
+                            height: Theme.control-sm;
+                            padding-left: Theme.spacing-xs;
+
+                            SectionTitle {
+                                text: @tr("Now playing");
+                            }
+                        }
+
+                        if root.history-count > 0 && row == 0: HorizontalLayout {
+                            y: root.header-inset;
+                            height: Theme.control-sm;
+                            padding-left: Theme.spacing-xs;
+
+                            SectionTitle {
+                                text: @tr("History");
+                            }
+                        }
+
+                        if Player.has-track && row == root.now-header + 1: current := Rectangle {
+                            private property <bool> actions-visible: list-focus.hovered-row == row
+                                || more-current.has-focus || (root.menu-row == row && track-menu.is-open);
+
+                            changed actions-visible => { slot.in-use = self.actions-visible; }
+
+                            height: root.row-height;
+                            border-radius: Theme.radius-s;
+                            background: Theme.playback-ink.with-alpha(0.12);
+                            accessible-role: text;
+                            accessible-label: @tr("Now playing: {0} by {1}", Player.current-track.title,
+                                Format.artist-names(Player.current-track.artists));
+
+                            QueueRowContent {
+                                song: { track: Player.current-track };
+                                cover: Player.cover;
+
+                                HorizontalLayout {
+                                    alignment: end;
+
+                                    more-current := IconButton {
+                                        opacity: current.actions-visible ? 1 : 0;
+                                        compact: true;
+                                        flat: true;
+                                        show-tooltip: true;
+                                        icon-commands: Icons.more-horizontal;
+                                        icon-viewbox: 640;
+                                        label: @tr("Track actions");
+                                        idle-color: Theme.playback-ink.with-alpha(0.76);
+                                        foreground: Theme.playback-ink;
+                                        border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                                        clicked => { list-focus.open-row-menu(row); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if row == root.upcoming-header: HorizontalLayout {
+                            y: root.header-inset;
+                            height: Theme.control-sm;
+                            padding-left: Theme.spacing-xs;
+                            spacing: Theme.spacing-sm;
+
+                            SectionTitle {
+                                text: @tr("Up next");
+                            }
+
+                            if Player.queue-context.title != "": Text {
+                                text: @tr("from");
+                                color: Theme.playback-ink.with-alpha(0.76);
+                                font-size: Theme.small-size;
+                                vertical-alignment: center;
+                            }
+
+                            if Player.queue-context.title != "": ContextLink {
+                                horizontal-stretch: 1;
+                                text-color: Theme.playback-ink.with-alpha(0.76);
+                                hover-color: Theme.playback-ink;
+                                open-card(kind, id) => { root.open-card(kind, id); }
+                            }
+
+                            if !Player.queue-editable: Text {
+                                text: @tr("View only");
+                                color: Theme.playback-ink.with-alpha(0.76);
+                                font-size: Theme.small-size;
+                                vertical-alignment: center;
+                            }
+
+                            if Player.queue-context.title == "": Rectangle {
+                                horizontal-stretch: 1;
+                            }
+
+                            if Player.queue-editable && Player.queue-can-undo-clear && root.queue-count == 0: Clickable {
+                                width: undo-label.preferred-width + 2 * Theme.spacing-sm;
+                                accessible-role: button;
+                                accessible-label: @tr("Undo clearing the queue");
+                                accessible-action-default => { self.clicked(); }
+                                clicked => { Player.queue-undo-clear(); }
+
+                                undo-label := Text {
+                                    text: @tr("Undo");
+                                    color: Theme.playback-ink;
+                                    font-size: Theme.small-size;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            if Player.queue-editable && root.queue-count > 0: Clickable {
+                                width: clear-label.preferred-width + 2 * Theme.spacing-sm;
+                                accessible-role: button;
+                                accessible-label: @tr("Clear queue");
+                                accessible-action-default => { self.clicked(); }
+                                clicked => { Player.queue-clear(); }
+
+                                clear-label := Text {
+                                    text: @tr("Clear");
+                                    color: Theme.playback-ink;
+                                    font-size: Theme.small-size;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        if root.show-status && row == root.upcoming-header + 1: Text {
+                            height: root.row-height;
+                            x: Theme.spacing-xs;
+                            text: Player.queue-status == QueueStatus.loading ? @tr("Loading the TIDAL Connect queue...")
+                                : Player.queue-status == QueueStatus.failed ? @tr("Couldn't load the TIDAL Connect queue")
+                                : @tr("No upcoming tracks");
+                            color: Theme.playback-ink.with-alpha(0.76);
+                            font-size: Theme.body-size;
+                            vertical-alignment: center;
+                        }
+
+                        if row > 0 && row < root.now-header: past := Clickable {
+                            private property <int> index: row - 1;
+                            private property <Song> song: Player.history[self.index];
+                            private property <bool> actions-visible: list-focus.hovered-row == row
+                                || self.focus-visible || forget.has-focus || more-past.has-focus
+                                || (root.menu-row == row && track-menu.is-open);
+
+                            height: root.row-height;
+                            border-radius: Theme.radius-s;
+                            border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                            background: list-focus.hovered-row == row ? Theme.playback-ink.with-alpha(0.12) : transparent;
+                            accessible-role: button;
+                            accessible-label: @tr("Play {0} by {1} from history", self.song.track.title,
+                                Format.artist-names(self.song.track.artists));
+                            accessible-action-default => { Player.play-history(self.index); }
+                            clicked => {
+                                if list-focus.inside(row) {
+                                    Player.play-history(self.index);
+                                }
+                            }
+                            pointer-event(event) => {
+                                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                                    list-focus.open-menu(row, self.mouse-x,
+                                        scroll.content-y + row * root.row-pitch + self.mouse-y);
+                                }
+                            }
+                            changed has-focus => { list-focus.history-focus = self.has-focus ? self.index : -1; }
+                            changed actions-visible => { slot.in-use = self.actions-visible; }
+
+                            QueueRowContent {
+                                opacity: past.actions-visible ? 1 : Theme.opacity-history;
+                                song: past.song;
+
+                                HorizontalLayout {
+                                    alignment: end;
+                                    spacing: Theme.spacing-xs;
+
+                                    forget := IconButton {
+                                        opacity: past.actions-visible ? 1 : 0;
+                                        compact: true;
+                                        flat: true;
+                                        icon-commands: Icons.cancel;
+                                        icon-viewbox: 640;
+                                        label: @tr("Remove from history");
+                                        show-tooltip: true;
+                                        idle-color: Theme.playback-ink.with-alpha(0.76);
+                                        foreground: Theme.playback-ink;
+                                        border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                                        clicked => { Player.history-remove(past.index); }
+                                    }
+
+                                    more-past := IconButton {
+                                        opacity: past.actions-visible ? 1 : 0;
+                                        compact: true;
+                                        flat: true;
+                                        show-tooltip: true;
+                                        icon-commands: Icons.more-horizontal;
+                                        icon-viewbox: 640;
+                                        label: @tr("Track actions");
+                                        idle-color: Theme.playback-ink.with-alpha(0.76);
+                                        foreground: Theme.playback-ink;
+                                        border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                                        clicked => { list-focus.open-row-menu(row); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if row >= root.first && row < root.first + root.queue-count: entry := Rectangle {
+                            private property <int> index: row - root.first;
+                            private property <Song> song: Player.queue[self.index];
+                            private property <bool> hovered: list-focus.hovered-row == row;
+                            private property <bool> actions-visible: Player.queue-editable && root.drag-from < 0
+                                && (entry.hovered || row-focus.focus-visible || remove.has-focus || more.has-focus
+                                || (root.menu-row == row && track-menu.is-open));
+                            private property <bool> lit: self.actions-visible || row-focus.focus-visible;
+                            changed lit => { slot.in-use = self.lit; }
+                            private property <int> selected-index: root.selected;
+                            changed selected-index => { if self.selected-index == self.index { row-focus.focus(); } }
+                            private property <int> focus-request: root.focus-request;
+                            changed focus-request => { if root.selected == self.index { row-focus.focus(); } }
+                            init => { if root.selected == self.index && root.drag-from < 0 { row-focus.focus(); } }
+                            private property <length> shift:
+                            root.drag-from < root.drag-to && self.index > root.drag-from && self.index <= root.drag-to ? -root.row-pitch
+                                : root.drag-from > root.drag-to && self.index >= root.drag-to && self.index < root.drag-from ? root.row-pitch
+                                : 0px;
+                            animate shift { duration: root.lifted && !root.reduce-motion ? Theme.duration-fast : 0ms; }
+                            accessible-role: button;
+                            accessible-label: @tr("{0} by {1}", self.song.track.title,
+                            Format.artist-names(self.song.track.artists));
+                            accessible-action-default => { if Player.queue-can-jump { Player.queue-jump(entry.index); } }
+
+                            row-focus := ControlFocusScope {
+                                y: 0px;
+                                height: root.row-height;
+                                focus-on-click: false;
+                                changed has-focus => { if self.has-focus { root.selected = entry.index; } }
+                                key-pressed(event) => {
+                                    if event.text == Key.Return || event.text == " " {
+                                        if Player.queue-can-jump { Player.queue-jump(entry.index); }
+                                        accept
+                                    } else {
+                                        reject
+                                    }
+                                }
+
+                                Rectangle {
+                                    y: entry.shift;
+                                    height: root.row-height;
+                                    visible: !root.lifted || entry.index != root.drag-from;
+                                    border-radius: Theme.radius-s;
+                                    border-width: 1px;
+                                    border-color: row-focus.focus-visible ? Theme.playback-ink : transparent;
+                                    background: entry.hovered ? Theme.playback-ink.with-alpha(0.12) : transparent;
+                                    animate background { duration: Theme.duration-fast; }
+                                }
+
+                                QueueRowContent {
+                                    y: entry.shift;
+                                    height: root.row-height;
+                                    visible: !root.lifted || entry.index != root.drag-from;
+                                    song: entry.song;
+
+                                    Rectangle {
+                                        visible: entry.actions-visible || (Player.queue-editable && root.selected == entry.index);
+                                        opacity: entry.actions-visible ? 1 : 0;
+
+                                        HorizontalLayout {
+                                            alignment: end;
+                                            spacing: Theme.spacing-xs;
+
+                                            remove := IconButton {
+                                                compact: true;
+                                                flat: true;
+                                                icon-commands: Icons.cancel;
+                                                icon-viewbox: 640;
+                                                label: @tr("Remove from queue");
+                                                show-tooltip: true;
+                                                idle-color: Theme.playback-ink.with-alpha(0.76);
+                                                foreground: Theme.playback-ink;
+                                                border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                                                clicked => { Player.queue-remove(entry.index); }
+                                            }
+
+                                            more := IconButton {
+                                                compact: true;
+                                                flat: true;
+                                                icon-commands: Icons.more-horizontal;
+                                                icon-viewbox: 640;
+                                                label: @tr("Track actions");
+                                                show-tooltip: true;
+                                                idle-color: Theme.playback-ink.with-alpha(0.76);
+                                                foreground: Theme.playback-ink;
+                                                border-color: self.focus-visible ? Theme.playback-ink : transparent;
+                                                clicked => { list-focus.open-row-menu(row); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if Player.queue-editable && entry.index == root.boundary && root.boundary > 0: Rectangle {
+                                x: Theme.spacing-xs;
+                                y: -Theme.spacing-xs / 2;
+                                width: parent.width - 2 * Theme.spacing-xs;
+                                height: 1px;
+                                background: Theme.playback-ink.with-alpha(root.lifted && !root.drop-valid ? 0.76 : 0.24);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.lifted: Rectangle {
+                clip: true;
+
+                Rectangle {
+                    y: root.drag-to * root.row-pitch + list-focus.origin;
+                    height: root.row-height;
+                    border-radius: Theme.radius-s;
+                    background: Theme.playback-ink.with-alpha(0.12);
+                }
+
+                Rectangle {
+                    y: root.returning ? root.drag-from * root.row-pitch + list-focus.origin
+                        : clamp(root.drag-y - root.grab-offset, 0px, max(0px, scroll.visible-height - root.row-height));
+                    animate y { duration: root.returning ? Theme.duration-fast : 0ms; }
+                    height: root.row-height;
+                    border-radius: Theme.radius-s;
+                    border-width: 1px;
+                    border-color: Theme.playback-ink.with-alpha(0.24);
+                    background: Theme.playback-lift.with-alpha(Theme.opacity-panel);
+
+                    QueueRowContent {
+                        song: root.lifted-song;
+                        warning: root.drop-valid ? "" : @tr("Tracks you added play first");
+                    }
+                }
+            }
+
+            Timer {
+                interval: 32ms;
+                running: root.drag-from >= 0;
+                triggered => {
+                    if Player.queue-revision() != root.drag-revision {
+                        root.end-drag();
+                    } else if root.lifted && !root.returning {
+                        list-focus.auto-scroll();
+                        list-focus.update-target();
+                    }
+                }
+            }
+
+            Timer {
+                interval: Theme.duration-fast;
+                running: root.returning;
+                triggered => { root.end-drag(); }
+            }
+
+            track-menu := TrackContextMenu {
+                anchor-x: root.menu-x;
+                anchor-y: root.menu-y;
+                height-limit: root.menu-max-height;
+                song: root.menu-song;
+                queue-actions: root.menu-on-history;
+                removable: root.menu-on-history || (root.menu-on-queue && Player.queue-editable);
+                remove-label: root.menu-on-history ? @tr("Remove from history") : @tr("Remove from queue");
+                clear-label: !root.compact || !root.menu-on-queue || !Player.queue-editable ? ""
+                    : @tr("Clear queue");
+
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id) => { root.open-album(id); }
+                navigated => { root.navigated(); }
+                clear => { Player.queue-clear(); }
+                remove => {
+                    if root.menu-on-history {
+                        if Player.history[root.menu-index].track.id == root.menu-song.track.id {
+                            Player.history-remove(root.menu-index);
+                        }
+                    } else if root.menu-revision == Player.queue-revision() {
+                        Player.queue-remove(root.menu-index);
+                    }
+                }
+            }
+        }
+    }
+}

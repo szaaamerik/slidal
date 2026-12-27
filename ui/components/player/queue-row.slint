@@ -1,6 +1,7 @@
 import { Clickable } from "../primitives/clickable.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { Format } from "../../format.slint";
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Player } from "../../states/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
@@ -33,7 +34,7 @@ export component QueueRow inherits Clickable {
     accessible-role: button;
     accessible-label: root.song.track.artists[0].name == ""
         ? root.song.track.title
-        : @tr("{0} by {1}", root.song.track.title, root.song.track.artists[0].name);
+        : @tr("{0} by {1}", root.song.track.title, Format.artist-names(root.song.track.artists));
     accessible-action-default => { if root.can-activate { root.activated(); } }
 
     clicked => {

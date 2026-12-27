@@ -2,7 +2,12 @@
 
 #include "controllers/song_rows.h"
 #include "core/tidal/radio.h"
+#include "core/tidal/routes.h"
+#include "core/tidal/json.h"
+#include "player/video_frame.h"
+#include "player/kawarp.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <unordered_set>
 
@@ -100,6 +105,26 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         [this](std::shared_ptr<slint::Model<Song>> songs, int index, const PlayContext &context) {
             play_context(std::move(songs), index, true, context);
         });
+    auto backdrop = std::make_shared<Kawarp>(window_->window(), settings_.get().hardware_acceleration);
+    player.on_artwork_time([] {
+        using namespace std::chrono;
+        return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    });
+    player.on_render_artwork([backdrop](const slint::Image &previous, const slint::Image &current,
+                                        const slint::Image &outgoing, const slint::Image &shown,
+                                        float progress, float elapsed, float clock, int size) {
+        return backdrop->render(previous, current, outgoing, shown, progress, elapsed, clock, size);
+    });
+    player.on_release_backdrop([backdrop] { backdrop->reset(); });
+    window_->on_artwork_suspension_changed([this] { sync_motion_timer(); });
+    player.on_request_motion_cover([this](int album_id) { request_motion_cover(album_id); });
+    player.on_request_now_playing_cover([this](int size) {
+        now_playing_cover_size_ = size;
+        update_now_playing_cover(window_->global<Player>().get_current_track());
+    });
+    player.on_refresh_pointer([this](float x, float y) {
+        window_->window().dispatch_pointer_move_event(slint::LogicalPosition({x, y}));
+    });
     player.on_toggle_play([this] { toggle_playback(); });
     window_->global<AudioOutputView>().on_recover_playback(
         [this](bool use_processing) { recover_bit_perfect(use_processing); });
@@ -163,9 +188,32 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_play_history([this](int position) { play_history(position); });
     player.on_queue_jump([this](int position) { jump_to_queue_row(position); });
     player.on_queue_remove([this](int position) { queue_remove(position); });
+    player.on_queue_revision([this] { return slint::SharedString{std::to_string(queue_.revision())}; });
+    player.on_queue_manual_count([this] { return static_cast<int>(queue_.manual_count()); });
+    player.on_queue_move([this](int from, int to, const slint::SharedString &revision) {
+        if (remote_ || from < 0 || to < 0 || std::string_view(revision) != std::to_string(queue_.revision()))
+            return false;
+        if (!queue_.move(static_cast<std::size_t>(from), static_cast<std::size_t>(to), queue_.revision()))
+            return false;
+        audio_.invalidate_prefetch();
+        model_.move_queue_row(static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+        return true;
+    });
     player.on_queue_clear([this] {
-        if (!remote_)
-            queue_clear();
+        if (remote_)
+            return;
+        auto snapshot = queue_.upcoming_snapshot();
+        queue_clear();
+        cleared_queue_ = {std::move(snapshot), queue_.revision()};
+        window_->global<Player>().set_queue_can_undo_clear(true);
+    });
+    player.on_queue_undo_clear([this] {
+        if (remote_ || !cleared_queue_ || !queue_.restore_upcoming(cleared_queue_->first, cleared_queue_->second))
+            return false;
+        cleared_queue_.reset();
+        audio_.invalidate_prefetch();
+        rebuild_queue_model();
+        return true;
     });
     player.on_history_remove([this](int position) {
         if (position < 0 || static_cast<std::size_t>(position) >= queue_.history().size())
@@ -286,6 +334,130 @@ void PlayerController::set_player_muted(bool muted)
 float PlayerController::gain() const
 {
     return muted_ ? 0.0f : perceptual_volume(volume_);
+}
+
+void PlayerController::update_now_playing_cover(const Track &track)
+{
+    std::string url;
+    if (now_playing_cover_size_ > 0 && track.artwork) {
+        std::vector<tidal::ArtworkFile> artwork;
+        artwork.reserve(track.artwork->row_count());
+        for (std::size_t index = 0; index < track.artwork->row_count(); ++index) {
+            if (const auto file = track.artwork->row_data(index))
+                artwork.push_back({std::string{file->href}, file->width});
+        }
+        url = tidal::cover_url(artwork, now_playing_cover_size_);
+        if (url == std::string_view(track.cover_url))
+            url.clear();
+    }
+    if (url == now_playing_cover_url_)
+        return;
+
+    now_playing_cover_url_ = url;
+    window_->global<Player>().set_now_playing_cover(url.empty() ? slint::Image{} : covers_.get(url));
+    if (!url.empty()) {
+        covers_.when_ready(url, [this, url](slint::Image image) {
+            if (url == now_playing_cover_url_)
+                window_->global<Player>().set_now_playing_cover(image);
+        });
+    }
+}
+
+void PlayerController::request_motion_cover(int album_id)
+{
+    if (motion_album_id_ == album_id)
+        return;
+    motion_album_id_ = album_id;
+    reset_motion_cover(0);
+    if (album_id <= 0)
+        return;
+
+    start_motion_timeout();
+
+    tidal::Route route{tidal::routes::desktop_base, "albums/" + std::to_string(album_id), "application/json", true, {{"x-tidal-token", std::string{tidal::config::client_id}}}};
+    client_.get_json<std::string>(
+        std::move(route), {{"countryCode", std::string{client_.country_code()}}},
+        [](simdjson::dom::element album) -> std::optional<std::string> {
+            auto id = tidal::json::str(album, "videoCover");
+            if (id.empty() || id.find_first_not_of("0123456789abcdefABCDEF-") != std::string::npos)
+                return std::string{};
+            std::replace(id.begin(), id.end(), '-', '/');
+            return "https://resources.tidal.com/videos/" + id + "/640x640.mp4";
+        },
+        [this, album_id](std::string url) {
+            if (album_id != motion_album_id_ || motion_cover_ || window_->global<Player>().get_resolved_cover_album() == album_id)
+                return;
+            auto engine = std::make_unique<video::VideoEngine>();
+            if (url.empty() || !engine->load(url, false)) {
+                reset_motion_cover(motion_album_id_);
+                return;
+            }
+            engine->set_muted(true);
+            motion_cover_ = std::move(engine);
+            sync_motion_timer();
+        },
+        [this, album_id](tidal::Error) {
+            if (album_id == motion_album_id_ && !motion_cover_)
+                reset_motion_cover(motion_album_id_);
+        });
+}
+
+void PlayerController::reset_motion_cover(int resolved_album)
+{
+    motion_timeout_.stop();
+    motion_timer_.stop();
+    motion_cover_.reset();
+    auto &player = window_->global<Player>();
+    player.set_motion_cover_revealed(false);
+    player.set_motion_cover({});
+    player.set_resolved_cover_album(resolved_album);
+}
+
+void PlayerController::start_motion_timeout()
+{
+    motion_timeout_.start(slint::TimerMode::SingleShot, std::chrono::seconds(5),
+                          [this] { reset_motion_cover(motion_album_id_); });
+}
+
+void PlayerController::sync_motion_timer()
+{
+    if (!motion_cover_)
+        return;
+    if (window_->get_artwork_suspended()) {
+        motion_timer_.stop();
+        motion_timeout_.stop();
+        motion_cover_->pause();
+        return;
+    }
+    if (window_->global<Player>().get_resolved_cover_album() != motion_album_id_ && !motion_timeout_.running())
+        start_motion_timeout();
+    motion_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(33),
+                        [this] { update_motion_cover(); });
+}
+
+void PlayerController::update_motion_cover()
+{
+    auto &player = window_->global<Player>();
+    if (motion_cover_->failed()) {
+        reset_motion_cover(motion_album_id_);
+        return;
+    }
+    const bool awaiting_first_frame = player.get_resolved_cover_album() != motion_album_id_;
+    if (!awaiting_first_frame && (!player.get_motion_cover_revealed() || !player.get_is_playing())) {
+        motion_cover_->pause();
+        return;
+    }
+    if (motion_cover_->state() == video::VideoEngine::State::stopped)
+        motion_cover_->seek_ms(0);
+    motion_cover_->play();
+    if (auto frame = motion_cover_->render_frame(384, 384); frame && frame->rgba) {
+        if (awaiting_first_frame) {
+            motion_cover_->pause();
+            motion_timeout_.stop();
+            player.set_resolved_cover_album(motion_album_id_);
+        }
+        player.set_motion_cover(video_frame_image(*frame));
+    }
 }
 
 void PlayerController::apply_player_volume()
@@ -763,6 +935,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     player.set_is_preview(false);
     player.set_preview_duration(0);
     player.set_current_track(track);
+    update_now_playing_cover(track);
     player.set_title_line(slint::SharedString{title_line(track)});
     const tidal::fav_kind fav = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
     player.set_is_favorite(favorites_.is_favorite(fav, std::to_string(track.id)));
@@ -1089,11 +1262,13 @@ void PlayerController::sign_out_reset()
     queue_.clear_history();
     model_.sync_history_model();
     queue_clear();
+    cleared_queue_.reset();
 
     auto &player = window_->global<Player>();
     player.set_is_preview(false);
     player.set_preview_duration(0);
     player.set_current_track(Track{});
+    update_now_playing_cover(Track{});
     player.set_title_line(slint::SharedString{});
     player.set_cover(slint::Image());
     player.set_is_playing(false);

@@ -27,6 +27,9 @@ export component MediaInfo inherits HorizontalLayout {
     in property <image> video-cover;
     in property <color> title-color: root.dim ? Theme.text-secondary : Theme.text-primary;
     in property <color> subtitle-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+    in property <color> badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+    in property <color> badge-border-color: Theme.border;
+    in property <bool> artist-links: true;
     callback open-artist(ArtistRef);
     callback open-video();
 
@@ -121,7 +124,8 @@ export component MediaInfo inherits HorizontalLayout {
             }
 
             if root.is-explicit: ExplicitBadge {
-                badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+                badge-color: root.badge-color;
+                border-color: root.badge-border-color;
             }
 
             if root.is-dolby-atmos: Badge {
@@ -129,7 +133,8 @@ export component MediaInfo inherits HorizontalLayout {
                 icon-commands: Icons.dolby-atmos;
                 icon-viewbox-w: 24;
                 icon-viewbox-h: 24;
-                badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+                badge-color: root.badge-color;
+                border-color: root.badge-border-color;
             }
 
             if root.is-uploaded: Badge {
@@ -137,7 +142,8 @@ export component MediaInfo inherits HorizontalLayout {
                 icon-commands: Icons.uploaded-badge;
                 icon-viewbox-w: 640;
                 icon-viewbox-h: 640;
-                badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+                badge-color: root.badge-color;
+                border-color: root.badge-border-color;
             }
         }
 
@@ -145,7 +151,7 @@ export component MediaInfo inherits HorizontalLayout {
             alignment: start;
             cross-axis-alignment: center;
 
-            if root.runtime != "" && root.artists.length == 1: LinkText {
+            if root.artist-links && root.runtime != "" && root.artists.length == 1: LinkText {
                 text: root.artists[0].name;
                 font-size: Theme.caption-size;
                 text-color: root.subtitle-color;
@@ -153,8 +159,9 @@ export component MediaInfo inherits HorizontalLayout {
                 clicked => { root.open-artist(root.artists[0]); }
             }
 
-            if root.artists.length > 1 || (root.runtime == "" && root.artists.length == 1): ArtistLinks {
+            if root.artists.length > 1 || (root.artists.length == 1 && (root.runtime == "" || !root.artist-links)): ArtistLinks {
                 artists: root.artists;
+                interactive: root.artist-links;
                 font-size: Theme.caption-size;
                 text-color: root.subtitle-color;
                 min-width: 0;

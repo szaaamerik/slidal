@@ -3,6 +3,7 @@
 #include "core/tidal/routes.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace slidal
@@ -10,9 +11,6 @@ namespace slidal
 
 namespace
 {
-
-constexpr std::int64_t k_scrub_back_ms = -100;
-constexpr std::int64_t k_scrub_forward_ms = 1000;
 
 std::optional<tidal::Lyrics> parse_lyrics(simdjson::dom::element root)
 {
@@ -29,7 +27,7 @@ LyricsController::LyricsController(tidal::TidalClient &client,
     lyrics.set_lines(model_);
     lyrics.on_toggled(
         [this] {
-            if (!window_->global<Lyrics>().get_visible())
+            if (!window_->global<Lyrics>().get_requested())
                 return;
             const auto track = window_->global<Player>().get_current_track();
             if (track.id != 0 && track.id != applied_id_)
@@ -40,39 +38,19 @@ LyricsController::LyricsController(tidal::TidalClient &client,
 void LyricsController::on_track_changed(const Track &track)
 {
     reset();
-    if (window_->global<Lyrics>().get_visible() && track.id != 0)
+    if (window_->global<Lyrics>().get_requested() && track.id != 0)
         fetch(track);
 }
 
 void LyricsController::set_position(std::int64_t position_ms)
 {
-    if (lines_.empty()) {
-        last_position_.reset();
+    if (lines_.empty())
         return;
-    }
 
     auto &lyrics = window_->global<Lyrics>();
-    const std::int64_t now = position_ms + lyrics.get_offset_ms();
-
-    std::int64_t index = active_;
-    if (!last_position_ || now - *last_position_ < k_scrub_back_ms || now - *last_position_ > k_scrub_forward_ms) {
-        index = -1;
-        for (std::size_t i = 0; i < lines_.size(); ++i) {
-            if (lines_[i].is_gap || lines_[i].time_ms > now)
-                continue;
-            index = static_cast<std::int64_t>(i);
-        }
-    } else {
-        for (std::size_t i = static_cast<std::size_t>(std::max<std::int64_t>(active_ + 1, 0));
-             i < lines_.size(); ++i) {
-            if (lines_[i].is_gap)
-                continue;
-            if (lines_[i].time_ms > now)
-                break;
-            index = static_cast<std::int64_t>(i);
-        }
-    }
-    last_position_ = now;
+    const auto now = position_ms + lyrics.get_offset_ms();
+    const auto next = std::ranges::upper_bound(lines_, now, {}, &tidal::LyricLine::time_ms);
+    const auto index = next - lines_.begin() - 1;
 
     if (index == active_)
         return;
@@ -86,7 +64,6 @@ void LyricsController::reset()
     applied_id_ = 0;
     lines_.clear();
     active_ = -1;
-    last_position_.reset();
     model_->set_vector({});
     auto &lyrics = window_->global<Lyrics>();
     lyrics.set_active_index(-1);
@@ -261,7 +238,13 @@ void LyricsController::fail()
 
 void LyricsController::apply(tidal::Lyrics lyrics)
 {
-    lines_ = std::move(lyrics.lines);
+    lines_.clear();
+    lines_.reserve(lyrics.lines.size());
+    for (auto &line : lyrics.lines) {
+        if (line.is_gap && (lines_.empty() || lines_.back().is_gap))
+            continue;
+        lines_.push_back(std::move(line));
+    }
 
     std::vector<LyricRow> rows;
     rows.reserve(lines_.size());
@@ -270,7 +253,6 @@ void LyricsController::apply(tidal::Lyrics lyrics)
                                 line.is_gap});
 
     active_ = -1;
-    last_position_.reset();
 
     auto &ui = window_->global<Lyrics>();
     model_->set_vector(std::move(rows));

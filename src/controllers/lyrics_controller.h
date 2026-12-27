@@ -8,7 +8,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -51,7 +50,6 @@ class LyricsController
     std::unordered_map<int, tidal::Lyrics> cache_;
     std::vector<tidal::LyricLine> lines_;
     std::int64_t active_{-1};
-    std::optional<std::int64_t> last_position_;
     std::uint64_t generation_{0};
     int applied_id_{0};
 };

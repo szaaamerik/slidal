@@ -1,0 +1,68 @@
+--- a/api/cpp/lib.rs
++++ b/api/cpp/lib.rs
+@@ -20,4 +20,9 @@
+ 
+ pub mod platform;
++
++#[cfg(feature = "renderer-skia")]
++mod slidal_kawarp {
++    include!(env!("SLIDAL_KAWARP_RS"));
++}
+ 
+ #[cfg(all(target_os = "emscripten", feature = "std"))]
+--- a/api/cpp/Cargo.toml
++++ b/api/cpp/Cargo.toml
+@@ -41,5 +41,5 @@
+ renderer-femtovg = ["i-slint-backend-selector/renderer-femtovg", "dep:i-slint-renderer-femtovg"]
+ renderer-femtovg-wgpu = ["i-slint-backend-selector/renderer-femtovg-wgpu"]
+-renderer-skia = ["i-slint-backend-selector/renderer-skia", "i-slint-renderer-skia", "raw-window-handle"]
++renderer-skia = ["i-slint-backend-selector/unstable-wgpu-30", "i-slint-backend-selector/renderer-skia", "i-slint-renderer-skia", "raw-window-handle"]
+ renderer-skia-opengl = ["i-slint-backend-selector/renderer-skia-opengl", "renderer-skia"]
+ renderer-skia-vulkan = ["i-slint-backend-selector/renderer-skia-vulkan", "renderer-skia"]
+--- a/api/cpp/cbindgen.rs
++++ b/api/cpp/cbindgen.rs
+@@ -439,5 +439,5 @@
+         // Disable Rust WGPU specific API feature
+         ("feature = unstable-wgpu-29".into(), "SLINT_DISABLED_CODE".into()),
+-        ("feature = unstable-wgpu-30".into(), "SLINT_DISABLED_CODE".into()),
++        ("feature = unstable-wgpu-30".into(), "SLINT_FEATURE_RENDERER_SKIA".into()),
+     ];
+     config.defines = defines.into_iter().collect();
+@@ -736,5 +736,5 @@
+             ],
+             "slint_image_internal.h",
+-            "#include \"private/slint_color.h\"\nnamespace slint::cbindgen_private { struct ParsedSVG{}; struct HTMLImage{}; struct AnimatedImage{}; struct PhysicalPx; struct StaticStorage; using namespace vtable; namespace types{ struct NineSliceImage{}; using slint::Rgb565Pixel; using slint::Gray8Pixel; } }",
++            "#include \"private/slint_color.h\"\nnamespace slint::cbindgen_private { struct ParsedSVG{}; struct HTMLImage{}; struct AnimatedImage{}; struct PhysicalPx; struct StaticStorage; using namespace vtable; namespace types{ struct WGPUTexture{}; struct NineSliceImage{}; using slint::Rgb565Pixel; using slint::Gray8Pixel; } }",
+         ),
+         (
+--- a/internal/renderers/skia/Cargo.toml
++++ b/internal/renderers/skia/Cargo.toml
+@@ -67,5 +67,5 @@
+ 
+ wgpu-29 = { workspace = true, optional = true }
+-wgpu-30 = { workspace = true, optional = true }
++wgpu-30 = { workspace = true, optional = true, features = ["wgsl"] }
+ spin_on = { version = "0.1", optional = true }
+ 
+diff --git a/internal/renderers/skia/itemrenderer.rs b/internal/renderers/skia/itemrenderer.rs
+index c0dab72ac..c93e5ab1d 100644
+--- a/internal/renderers/skia/itemrenderer.rs
++++ b/internal/renderers/skia/itemrenderer.rs
+@@ -1094,8 +1094,16 @@ fn visit_opacity(
+         _size: LogicalSize,
+     ) -> RenderingResult {
+         let opacity = opacity_item.opacity();
++        if opacity <= 0.0 {
++            return RenderingResult::ContinueRenderingWithoutChildren;
++        }
+         if Opacity::need_layer(item_rc, opacity) {
+-            let mut layer = skia_safe::canvas::SaveLayerRec::default();
++            let window_adapter = WindowInner::from_pub(self.window).window_adapter();
++            let bounds = i_slint_core::properties::evaluate_no_tracking(|| {
++                i_slint_core::item_rendering::item_children_bounding_rect(item_rc, &window_adapter)
++            });
++            let bounds = to_skia_rect(&(bounds * self.scale_factor));
++            let mut layer = skia_safe::canvas::SaveLayerRec::default().bounds(&bounds);
+             let paint = if opacity_item.wraps_backdrop_blur() {
+                 // Skia's backdrop filter only reads the layer it's drawn into.
+                 layer = layer.flags(skia_safe::canvas::SaveLayerFlags::INIT_WITH_PREVIOUS);

@@ -1,5 +1,6 @@
 import { MediaContextMenu, MediaMenu } from "components/context-menus/media-context-menu.slint";
 import { MediaCardRef } from "models/index.slint";
+export { ArtworkFrame } from "states/player.slint";
 export { MediaMenu } from "components/context-menus/media-context-menu.slint";
 import { EqualizerPopup } from "components/equalizer/equalizer-popup.slint";
 import { AudioOutputDialog } from "components/overlays/audio-output-dialog.slint";
@@ -13,6 +14,7 @@ import { LibraryMenu } from "components/sidebar/library-menu.slint";
 import { CreateMenu } from "components/sidebar/create-menu.slint";
 import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
 import { PlayerDock } from "components/player/player-dock.slint";
+import { NowPlayingView } from "components/player/now-playing-view.slint";
 import { LyricsPanel } from "components/player/lyrics-panel.slint";
 import { TitleBar } from "components/title-bar/title-bar.slint";
 import {
@@ -222,7 +224,7 @@ export component AppWindow inherits Window {
         { field: CollectionSort.alphabetical, label: @tr("Alphabetical") },
     ];
 
-    resize-border-width: root.maximized ? 0px : 6px;
+    resize-border-width: root.maximized || root.full-screen ? 0px : 6px;
 
     in-out property <bool> login-busy: false;
     in-out property <bool> is-logged-in: false;
@@ -294,12 +296,40 @@ export component AppWindow inherits Window {
     callback open-bio-link(string);
     callback sidebar-toggle-requested();
     callback minimize-requested();
+    in property <bool> suspend-on-minimize: true;
+    out property <bool> artwork-suspended: root.suspend-on-minimize && root.minimized;
+    callback artwork-suspension-changed();
+    changed artwork-suspended => { root.artwork-suspension-changed(); }
 
     private property <length> dock-margin: Theme.spacing-lg;
     private property <bool> video-mode: Navigation.page == NavPage.video;
     private property <length> page-bottom-inset: root.video-mode
         ? 0px
         : dock.height + 2 * root.dock-margin;
+    callback reduce-lyric-motion() -> bool;
+    private property <bool> now-playing-reduce-motion: false;
+    private property <bool> now-playing-open: false;
+    private property <float> now-playing-progress: root.now-playing-open ? 1 : 0;
+    animate now-playing-progress {
+        duration: root.now-playing-reduce-motion ? 120ms : 180ms;
+        easing: ease-in-out;
+    }
+    private property <bool> now-playing-presented: root.now-playing-open || root.now-playing-progress > 0;
+    changed now-playing-presented => {
+        if !root.now-playing-presented {
+            root.finish-closing-now-playing();
+        }
+    }
+    private property <int> motion-album: root.now-playing-presented && !root.now-playing-reduce-motion
+        ? Player.current-track.album-id : 0;
+    changed motion-album => { Player.request-motion-cover(root.motion-album); }
+    private property <bool> now-playing-from-lyrics: false;
+    private property <bool> can-show-now-playing: root.is-logged-in && Player.has-track && !Player.is-video;
+    changed can-show-now-playing => {
+        if !root.can-show-now-playing && root.now-playing-open {
+            root.close-now-playing();
+        }
+    }
     private property <bool> lyrics-shown: Lyrics.visible && !Player.is-video;
     private property <length> sidebar-eff: SidebarState.user-collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     // Resize-driven lyrics mode flips must land at their final geometry on the
@@ -335,6 +365,30 @@ export component AppWindow inherits Window {
         LyricsMode.update(root.width, root.sidebar-eff, root.lyrics-shown, continuous);
     }
 
+    function open-now-playing(from-lyrics: bool) {
+        if root.can-show-now-playing {
+            root.now-playing-from-lyrics = from-lyrics;
+            root.now-playing-reduce-motion = root.reduce-lyric-motion();
+            root.now-playing-open = true;
+            Lyrics.expanded = true;
+            Lyrics.toggled();
+        }
+    }
+
+    function close-now-playing() {
+        root.now-playing-open = false;
+    }
+
+    function finish-closing-now-playing() {
+        root.full-screen = false;
+        Lyrics.expanded = false;
+        Player.request-now-playing-cover(0);
+        Player.release-backdrop();
+        if !root.now-playing-from-lyrics || !root.lyrics-shown {
+            dock.focus-player-actions();
+        }
+    }
+
     function toggle-lyrics() {
         if (Player.is-video) {
             return;
@@ -353,6 +407,7 @@ export component AppWindow inherits Window {
     }
 
     Rectangle {
+        visible: root.now-playing-progress < 1;
         background: Theme.app-bg;
 
         border-width: 1px;
@@ -720,7 +775,9 @@ export component AppWindow inherits Window {
                         height: 100%;
                         docked: LyricsMode.docked;
                         bottom-inset: root.page-bottom-inset;
+                        restore-expand-focus: root.now-playing-from-lyrics && !root.now-playing-presented && root.lyrics-shown;
                         lyrics-dismissed => { root.toggle-lyrics(); }
+                        expand-requested => { root.open-now-playing(true); }
                     }
                 }
 
@@ -750,6 +807,7 @@ export component AppWindow inherits Window {
                     open-playlist(id) => { Navigation.open-playlist(id); }
                     open-card(kind, id) => { Navigation.open-card(kind, id); }
                     lyrics-toggled => { root.toggle-lyrics(); }
+                    now-playing-requested => { root.open-now-playing(false); }
                 }
             }
         }
@@ -808,6 +866,46 @@ export component AppWindow inherits Window {
         dock-top-y: dock.absolute-position.y;
     }
 
+    if root.now-playing-presented: Rectangle {
+        clip: true;
+
+        TouchArea {
+            z: root.now-playing-open ? 0 : 1;
+            scroll-event(_) => { accept }
+        }
+
+        NowPlayingView {
+            y: root.now-playing-reduce-motion ? 0px : (1 - root.now-playing-progress) * 16px;
+            opacity: root.now-playing-progress;
+            fullscreen: root.full-screen;
+            maximized: root.maximized;
+            reduce-motion: root.now-playing-reduce-motion;
+            suspended: root.artwork-suspended;
+            fullscreen-toggled => {
+                if root.now-playing-open {
+                    root.full-screen = !root.full-screen;
+                }
+            }
+            minimize => { root.minimize-requested(); }
+            maximize-toggled => { root.maximized = !root.maximized; }
+            close => { root.close(); }
+            dismissed => { root.close-now-playing(); }
+            open-artist(artist) => {
+                root.close-now-playing();
+                Navigation.open-artist(artist.id);
+            }
+            open-album(id) => {
+                root.close-now-playing();
+                Navigation.open-album(id);
+            }
+            open-card(kind, id) => {
+                root.close-now-playing();
+                Navigation.open-card(kind, id);
+            }
+            navigated => { root.close-now-playing(); }
+        }
+    }
+
     rail-tooltip := RailTooltip {
         anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
         max-y: parent.height - Theme.spacing-sm;
@@ -819,8 +917,10 @@ export component AppWindow inherits Window {
             root.audio-output-from-settings = false;
             audio-output-dialog.open = true;
         }
-        x: dock.absolute-position.x + (dock.width - self.width) / 2;
-        y: dock.absolute-position.y - self.height - Theme.spacing-sm + self.slide-offset;
+        x: root.now-playing-presented ? (root.width - self.width) / 2
+            : dock.absolute-position.x + (dock.width - self.width) / 2;
+        y: root.now-playing-presented ? Theme.spacing-md - self.slide-offset
+            : dock.absolute-position.y - self.height - Theme.spacing-sm + self.slide-offset;
     }
 
     playlist-editor-dialog := PlaylistEditorDialog { }

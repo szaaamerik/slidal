@@ -26,6 +26,7 @@ class QueueModel
     void set_repeat(RepeatMode mode) { window_->global<Player>().set_repeat_mode(mode); }
     void setting_failed(connect::QueueSetting setting);
     void rebuild_queue_model();
+    void move_queue_row(std::size_t from, std::size_t to);
     void insert_queue_rows(PlaybackQueue::Range range);
     void remove_queue_rows(PlaybackQueue::Range range);
     void sync_history_model();

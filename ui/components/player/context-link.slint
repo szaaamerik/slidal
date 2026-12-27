@@ -4,6 +4,8 @@ import { Player } from "../../states/index.slint";
 import { LinkText } from "../primitives/link-text.slint";
 
 export component ContextLink inherits Rectangle {
+    in property <color> text-color: Theme.text-secondary;
+    in property <color> hover-color: Theme.text-primary;
     callback open-card(MediaKind, string);
 
     private property <bool> link-album: Player.queue-context.kind == PlaybackContext.album;
@@ -18,23 +20,29 @@ export component ContextLink inherits Rectangle {
 
         if root.link-album : LinkText {
             text: Player.queue-context.title;
+            text-color: root.text-color;
+            hover-color: root.hover-color;
             clicked => { root.open-card(MediaKind.album, Player.queue-context.id); }
         }
 
         if root.link-playlist : LinkText {
             text: Player.queue-context.title;
+            text-color: root.text-color;
+            hover-color: root.hover-color;
             clicked => { root.open-card(MediaKind.playlist, Player.queue-context.id); }
         }
 
         if root.link-artist : LinkText {
             text: Player.queue-context.title;
+            text-color: root.text-color;
+            hover-color: root.hover-color;
             clicked => { root.open-card(MediaKind.artist, Player.queue-context.id); }
         }
 
         if !root.link-album && !root.link-playlist && !root.link-artist : Text {
             text: Player.queue-context.title;
             font-size: Theme.small-size;
-            color: Theme.text-secondary;
+            color: root.text-color;
             overflow: elide;
             vertical-alignment: center;
         }

@@ -1,3 +1,5 @@
+import { ArtistRef } from "models/artist-ref.slint";
+
 export global Format {
     public pure function track-duration(seconds: int) -> string {
         let minutes: int = Math.floor(seconds / 60);
@@ -22,6 +24,16 @@ export global Format {
             return @tr("{0} min", minutes);
         }
         return @tr("{0} sec", seconds);
+    }
+
+    public pure function artist-names(artists: [ArtistRef]) -> string {
+        return (artists.length > 0 ? artists[0].name : "")
+            + (artists.length > 1 ? ", " + artists[1].name : "")
+            + (artists.length > 2 ? ", " + artists[2].name : "")
+            + (artists.length > 3 ? ", " + artists[3].name : "")
+            + (artists.length > 4 ? ", " + artists[4].name : "")
+            + (artists.length > 5 ? ", " + artists[5].name : "")
+            + (artists.length > 6 ? ", ..." : "");
     }
 
     public pure function contains(text: string, needle: string) -> bool {

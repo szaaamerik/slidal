@@ -48,6 +48,20 @@ void QueueModel::rebuild_queue_model()
     update_queue_runtime();
 }
 
+void QueueModel::move_queue_row(std::size_t from, std::size_t to)
+{
+    const auto moved = queue_model_->row_data(from);
+    if (!moved || to >= queue_model_->row_count())
+        return;
+    for (std::size_t index = from; index < to; ++index)
+        queue_model_->set_row_data(index, *queue_model_->row_data(index + 1));
+    for (std::size_t index = from; index > to; --index)
+        queue_model_->set_row_data(index, *queue_model_->row_data(index - 1));
+    queue_model_->set_row_data(to, *moved);
+    for (std::size_t index = std::min(from, to); index <= std::max(from, to); ++index)
+        request_cover(queue_model_, index);
+}
+
 bool QueueModel::rebuild_is_cheaper(PlaybackQueue::Range range) const
 {
     if (range.count <= 1)
@@ -89,7 +103,9 @@ void QueueModel::update_queue_runtime()
                         [](std::uint64_t sum, const Track &track) {
                             return sum + static_cast<std::uint64_t>(std::max(track.duration, 0));
                         });
-    window_->global<Player>().set_queue_runtime_seconds(static_cast<int>(runtime));
+    auto &player = window_->global<Player>();
+    player.set_queue_runtime_seconds(static_cast<int>(runtime));
+    player.set_queue_can_undo_clear(false);
 }
 
 void QueueModel::request_cover(const std::shared_ptr<slint::VectorModel<Song>> &model, std::size_t index)
@@ -145,8 +161,10 @@ void QueueModel::enrich(std::size_t index, Song enriched)
     const auto song = queue_model_->row_data(index);
     if (!song)
         return;
-    if (enriched.track.cover_url.empty())
+    if (enriched.track.cover_url.empty()) {
         enriched.track.cover_url = song->track.cover_url;
+        enriched.track.artwork = song->track.artwork;
+    }
     const bool cover_changed = std::string_view(enriched.track.cover_url) != std::string_view(song->track.cover_url);
     enriched.cover = cover_changed ? covers_.get(enriched.track.cover_url) : song->cover;
     queue_model_->set_row_data(index, enriched);

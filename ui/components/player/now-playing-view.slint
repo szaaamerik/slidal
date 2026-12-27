@@ -1,0 +1,733 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { FocusCues } from "../../focus-cues.slint";
+import { Format } from "../../format.slint";
+import { MediaKind, RepeatMode } from "../../enums/index.slint";
+import { ArtistRef } from "../../models/index.slint";
+import {
+    AudioOutputView,
+    DirectOutputStatus,
+} from "../../states/audio-output-view.slint";
+import { Player, Library, PlaylistPicker } from "../../states/index.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { CoverArt } from "../media/cover-art.slint";
+import { ArtistLinks } from "../media/artist-links.slint";
+import { TrackContextMenu } from "../context-menus/track-context-menu.slint";
+import { LyricsPanel } from "lyrics-panel.slint";
+import { FullscreenQueue } from "fullscreen-queue.slint";
+import { PlayerSlider } from "player-slider.slint";
+
+component PlaybackButton inherits IconButton {
+    icon-viewbox: 640;
+    in property <bool> toggled: false;
+
+    is-active: self.toggled;
+    foreground: Theme.playback-ink;
+    idle-color: Theme.playback-ink.with-alpha(0.84);
+    active-color: self.toggled ? Theme.playback-shade : Theme.playback-ink;
+    background: Theme.playback-ink.with-alpha(self.toggled ? (self.is-pressed ? 0.76 : 0.92)
+        : self.is-pressed ? 0.32 : self.has-hover ? 0.22 : self.prominent ? 0.16 : 0);
+    border-color: self.focus-visible ? Theme.playback-ink : transparent;
+}
+
+component BarButton inherits PlaybackButton {
+    idle-color: Theme.playback-ink.with-alpha(FocusCues.window-active ? 0.84 : 0.4);
+    horizontal-stretch: 0;
+}
+
+component PlaybackSlider inherits PlayerSlider {
+    fill-color: Theme.playback-ink.with-alpha(0.88);
+    rail-color: Theme.playback-ink.with-alpha(0.24);
+    knob-color: Theme.playback-ink;
+}
+
+export component NowPlayingView inherits Rectangle {
+    in property <bool> fullscreen: false;
+    in property <bool> maximized: false;
+    in property <bool> suspended;
+    in property <bool> reduce-motion: false;
+    callback dismissed();
+    callback fullscreen-toggled();
+    callback minimize();
+    callback maximize-toggled();
+    callback close();
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
+    callback navigated();
+
+    private property <bool> tall: root.height >= Theme.now-playing-short-threshold;
+    private property <bool> wide: root.tall && root.width >= Theme.now-playing-wide-threshold;
+    private property <bool> show-queue: false;
+    private property <bool> lyrics-off: false;
+    private property <bool> artwork-only: !root.show-queue && root.lyrics-off && root.tall;
+    private property <bool> show-lyrics: !root.show-queue && !root.artwork-only;
+    private property <float> solo: root.artwork-only ? 1 : 0;
+    animate solo {
+        duration: Theme.duration-morph;
+        easing: cubic-bezier(0.32, 0.72, 0, 1);
+        enabled: !root.reduce-motion;
+    }
+    private property <float> morph: root.wide ? 1 : root.solo;
+    private property <float> lyrics-presence: root.show-lyrics ? 1 : 0;
+    animate lyrics-presence {
+        delay: root.show-lyrics ? Theme.duration-fast : 0ms;
+        duration: root.show-lyrics ? Theme.duration-normal : Theme.duration-fast;
+        easing: root.show-lyrics ? ease-out : ease-in;
+    }
+    private property <float> queue-presence: root.show-queue ? 1 : 0;
+    animate queue-presence {
+        delay: root.show-queue ? Theme.duration-fast : 0ms;
+        duration: root.show-queue ? Theme.duration-normal : Theme.duration-fast;
+        easing: root.show-queue ? ease-out : ease-in;
+    }
+    private property <length> bar-reserve: root.tall ? 0px
+        : Theme.spacing-md + (root.fullscreen ? 3 : 6) * (Theme.control-md + Theme.spacing-sm);
+    private property <float> vertical-room: clamp((root.height - Theme.now-playing-short-threshold) / 256px + 1, 0, 1);
+    private property <length> vertical-margin: Theme.spacing-sm + Theme.spacing-md * root.vertical-room;
+    private property <length> compact-play-size: Theme.control-lg + Theme.spacing-md * root.vertical-room;
+    private property <length> play-size: root.blend(root.compact-play-size, Theme.control-xl);
+    private property <length> art-size: floor(clamp(min(root.width * 0.3, root.height * 0.5),
+        Theme.now-playing-cover-base, Theme.now-playing-cover-max) / 8px) * 8px;
+    private property <float> art-scale: root.art-size / Theme.now-playing-cover-base;
+    private property <length> split-pane-width: root.wide ? min(root.width * 0.42, root.art-size + 2 * Theme.spacing-xl)
+        : min(Theme.now-playing-lyrics-max - 2 * Theme.spacing-lg,
+            root.width - 2 * (Theme.control-xl + Theme.spacing-xl));
+    private property <length> solo-pane-width: min(root.width - 2 * Theme.spacing-lg, root.art-size + 2 * Theme.spacing-xl);
+    private property <length> companion-width: min(floor(Theme.now-playing-lyrics-max * root.art-scale / 8px) * 8px,
+        root.width - root.split-pane-width - 3 * Theme.spacing-lg);
+    private property <length> split-pane-x: (root.width - root.split-pane-width
+        - (root.wide ? Theme.spacing-lg + root.companion-width : 0px)) / 2;
+    private property <length> compact-height: root.tall ? Theme.control-xl + Theme.spacing-md : Theme.control-lg;
+    private property <length> compact-top: root.tall ? Theme.now-playing-bar-height
+        : (Theme.now-playing-bar-height - root.compact-height) / 2;
+    private property <length> compact-spacing: Theme.spacing-md * root.vertical-room;
+    private property <length> compact-controls-height: 2 * Theme.spacing-md + root.compact-play-size
+        + Theme.control-md + 2 * root.compact-spacing;
+    private property <length> big-controls-height: 4 * Theme.spacing-md + Theme.control-xl + Theme.control-md;
+    private property <length> big-footer-height: 2 * Theme.spacing-md + Theme.control-lg + root.big-controls-height;
+    private property <length> companion-top: root.compact-top + root.compact-height + Theme.spacing-sm;
+    private property <length> companion-compact-height: max(0px, root.height - root.vertical-margin
+        - root.compact-controls-height - Theme.spacing-sm - root.companion-top);
+    private property <bool> seeking: false;
+    private property <length> queue-scroll-offset: 0px;
+    private property <float> drag-position: Player.progress;
+    private property <int> cover-pixels: ceil((root.artwork-only ? root.big-cover(root.solo-pane-width)
+        : root.wide ? root.big-cover(root.split-pane-width) : root.compact-height) / 1phx);
+    private property <image> static-cover: Player.now-playing-cover.width > 0 ? Player.now-playing-cover : Player.cover;
+
+    private property <string> artwork-key: Player.current-track.cover-url;
+    private property <string> shown-key;
+    private property <image> shown;
+    private property <image> outgoing;
+    private property <image> wave-target;
+    private property <duration> wave-start;
+    private property <bool> waving: root.outgoing.width > 0 && !root.reduce-motion;
+    private property <bool> animated-cover: !root.reduce-motion && Player.current-track.album-id > 0
+        && Player.resolved-cover-album == Player.current-track.album-id && Player.motion-cover.width > 0;
+    private property <image> incoming: root.animated-cover ? Player.motion-cover : root.static-cover;
+    private property <image> backdrop;
+    private property <image> previous-backdrop;
+    private property <image> wave-backdrop;
+    private property <duration> wave-age: Theme.cover-wave-duration;
+    private property <float> wave-progress: min(1, root.wave-age / Theme.cover-wave-duration);
+    private property <image> wave-frame;
+    private property <image> surface: root.waving && !root.suspended
+        ? (root.wave-frame.width > 0 ? root.wave-frame : root.outgoing)
+        : root.shown;
+
+    pure function blend(compact: length, big: length) -> length {
+        return compact + (big - compact) * root.morph;
+    }
+
+    pure function big-cover(pane-width: length) -> length {
+        return min(root.art-size, pane-width - 2 * Theme.spacing-lg,
+            root.height - root.big-footer-height - Theme.now-playing-bar-height - Theme.spacing-lg);
+    }
+
+    pure function big-top(cover-size: length) -> length {
+        return max(Theme.now-playing-bar-height, (root.height - cover-size - root.big-footer-height) / 2);
+    }
+
+    function reveal-motion-cover() {
+        if root.animated-cover && root.shown-key == root.artwork-key && !Player.motion-cover-revealed {
+            Player.motion-cover-revealed = true;
+        }
+    }
+
+    function finish-wave() {
+        root.outgoing = @image-url("");
+        root.wave-target = @image-url("");
+        root.previous-backdrop = @image-url("");
+        root.wave-backdrop = @image-url("");
+        root.wave-frame = @image-url("");
+        root.wave-age = Theme.cover-wave-duration;
+        root.reveal-motion-cover();
+    }
+
+    function advance-wave(now: duration) {
+        if root.waving {
+            root.wave-age = now - root.wave-start;
+            if root.wave-age >= Theme.cover-wave-duration {
+                root.finish-wave();
+            }
+        }
+    }
+
+    function update-artwork() {
+        if root.outgoing.width > 0 && (root.shown-key != root.artwork-key || root.reduce-motion) {
+            root.finish-wave();
+        }
+        if root.incoming.width > 0 {
+            let start-wave = root.shown.width > 0 && root.shown-key != root.artwork-key && !root.reduce-motion;
+            let next-backdrop = root.static-cover.width > 0 ? root.static-cover : root.incoming;
+            if start-wave {
+                root.previous-backdrop = root.backdrop;
+                root.wave-target = root.incoming;
+                root.wave-backdrop = next-backdrop;
+                root.wave-start = Player.artwork-time();
+                root.wave-age = 0ms;
+                root.outgoing = root.shown;
+            } else if root.waving {
+                root.wave-target = root.incoming;
+            }
+            if !root.animated-cover || !Player.motion-cover-revealed {
+                root.backdrop = next-backdrop;
+            }
+            root.shown = root.incoming;
+            root.shown-key = root.artwork-key;
+            if !root.waving {
+                root.reveal-motion-cover();
+            }
+        } else if root.artwork-key == "" {
+            root.shown = root.incoming;
+            root.backdrop = root.incoming;
+            root.shown-key = root.artwork-key;
+        }
+    }
+
+    changed incoming => { root.update-artwork(); }
+    changed artwork-key => { root.update-artwork(); }
+    changed reduce-motion => { root.update-artwork(); }
+
+    changed cover-pixels => { Player.request-now-playing-cover(root.cover-pixels); }
+
+    private property <duration> inactive-for;
+    private property <bool> idle: root.inactive-for >= 3s;
+    private property <bool> hiding-pointer;
+    private property <bool> chrome: !root.fullscreen || root.show-queue || !root.idle || back-button.focus-visible
+        || fullscreen-button.focus-visible || lyrics-button.focus-visible || queue-button.focus-visible;
+    private property <float> position: root.seeking ? root.drag-position : Player.progress;
+
+    function wake() {
+        root.inactive-for = 0ms;
+    }
+
+    Timer {
+        interval: 200ms;
+        running: !root.idle;
+        triggered => {
+            if !root.seeking && !volume.dragging && !back-button.has-hover && !fullscreen-button.has-hover
+                && !current-menu.is-open {
+                root.inactive-for += self.interval;
+            }
+        }
+    }
+
+    private property <bool> picker-open: PlaylistPicker.visible;
+    changed picker-open => {
+        if !self.picker-open {
+            play.focus();
+        }
+    }
+
+    changed idle => {
+        if pointer.has-hover {
+            root.hiding-pointer = root.idle && !root.show-queue && !root.chrome;
+            Player.refresh-pointer(pointer.mouse-x / 1px, pointer.mouse-y / 1px);
+            root.hiding-pointer = false;
+        }
+    }
+
+    background: Theme.playback-shade;
+    clip: true;
+
+    if root.backdrop.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        image-fit: ImageFit.fill;
+        private property <image> album: root.waving ? root.wave-backdrop : root.backdrop;
+        private property <bool> suspended: root.suspended;
+        private property <bool> transitioning: root.waving;
+        private property <bool> moving: !root.reduce-motion && Player.is-playing;
+        private property <float> speed;
+        private property <duration> last-tick;
+        private property <float> clock;
+        private property <image> frame;
+        source: self.frame;
+
+        function redraw() {
+            if self.suspended || (self.transitioning && root.shown-key != root.artwork-key) {
+                return;
+            }
+            let render-wave = self.transitioning && root.wave-age > 0ms;
+            let artwork = Player.render-artwork(root.previous-backdrop, self.album,
+                root.outgoing, root.wave-target, root.wave-progress, root.wave-age / 1s, self.clock,
+                render-wave ? root.cover-pixels : 0);
+            self.frame = artwork.backdrop;
+            if render-wave {
+                root.wave-frame = artwork.cover;
+            }
+        }
+
+        init => {
+            self.speed = self.moving ? 1 : 0;
+            self.last-tick = Player.artwork-time();
+            self.redraw();
+        }
+        changed suspended => {
+            if !self.suspended {
+                self.last-tick = Player.artwork-time();
+                root.advance-wave(self.last-tick);
+                self.redraw();
+            }
+        }
+        changed album => { self.redraw(); }
+        changed transitioning => {
+            if !self.transitioning {
+                self.redraw();
+            }
+        }
+
+        Timer {
+            interval: parent.transitioning ? Theme.cover-wave-interval : Theme.backdrop-frame-interval;
+            running: !parent.suspended && (parent.moving || parent.speed > 0 || parent.transitioning);
+            changed running => { parent.last-tick = Player.artwork-time(); }
+            triggered => {
+                let now = Player.artwork-time();
+                let dt = clamp(now - parent.last-tick, 0ms, 100ms);
+                parent.last-tick = now;
+                parent.speed = clamp(parent.speed + (parent.moving ? 1 : -1) * dt / Theme.backdrop-coast, 0, 1);
+                parent.clock += (dt / 1s) * 1.75 * parent.speed;
+                root.advance-wave(now);
+                parent.redraw();
+            }
+        }
+    }
+
+    init => {
+        Player.request-now-playing-cover(root.cover-pixels);
+        root.update-artwork();
+        play.focus();
+    }
+
+    FocusScope {
+        x: 0;
+        y: 0;
+
+        key-pressed(event) => {
+            root.wake();
+            if event.text == Key.F11 {
+                root.fullscreen-toggled();
+                accept
+            } else if event.text == Key.Escape {
+                if root.fullscreen {
+                    root.fullscreen-toggled();
+                } else {
+                    root.dismissed();
+                }
+                accept
+            } else {
+                reject
+            }
+        }
+
+        pointer := TouchArea {
+            changed mouse-x => { root.wake(); }
+            changed mouse-y => { root.wake(); }
+            changed has-hover => { if self.has-hover { root.wake(); } }
+            pointer-event(event) => { if event.kind == PointerEventKind.down { root.wake(); } }
+            scroll-event(_) => { root.wake(); accept }
+
+            if root.lyrics-presence > 0 || root.show-lyrics: LyricsPanel {
+                x: root.wide ? root.split-pane-x + root.split-pane-width + Theme.spacing-lg
+                    : root.split-pane-x - Theme.spacing-lg;
+                y: (root.wide ? 0px : root.companion-top)
+                    + (root.reduce-motion ? 0px : Theme.spacing-md * (1 - root.lyrics-presence));
+                width: root.wide ? root.companion-width : root.split-pane-width + 2 * Theme.spacing-lg;
+                height: root.wide ? root.height : root.companion-compact-height;
+                opacity: root.lyrics-presence;
+                bottom-inset: Theme.spacing-lg;
+                docked: true;
+                expanded: true;
+                lyric-size: floor(Theme.active-lyric-size * root.art-scale / 2px) * 2px;
+                reduce-motion: root.reduce-motion;
+            }
+
+            if root.queue-presence > 0 || root.show-queue: FullscreenQueue {
+                private property <length> split-art-y: root.big-top(root.big-cover(root.split-pane-width));
+                x: root.wide ? root.split-pane-x + root.split-pane-width + Theme.spacing-lg : root.split-pane-x;
+                y: (root.wide ? self.split-art-y : root.companion-top)
+                    + (root.reduce-motion ? 0px : Theme.spacing-md * (1 - root.queue-presence));
+                width: root.wide ? root.companion-width : root.split-pane-width;
+                height: root.wide ? root.height - self.split-art-y - Theme.spacing-lg : root.companion-compact-height;
+                opacity: root.queue-presence;
+                scroll-offset <=> root.queue-scroll-offset;
+                reduce-motion: root.reduce-motion;
+                menu-max-height: root.height - 2 * Theme.spacing-sm;
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id) => { root.open-album(id); }
+                open-card(kind, id) => { root.open-card(kind, id); }
+                navigated => { root.navigated(); }
+            }
+
+            if !root.fullscreen: WindowMoveArea {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: Theme.now-playing-bar-height;
+
+                TouchArea {
+                    double-clicked => { root.maximize-toggled(); }
+                }
+            }
+
+            player-pane := Rectangle {
+                x: (root.width - self.width - (root.wide ? (1 - root.solo) * (Theme.spacing-lg + root.companion-width) : 0px)) / 2;
+                y: root.blend(root.compact-top, 0px);
+                width: root.split-pane-width + (root.solo-pane-width - root.split-pane-width) * root.solo;
+                height: root.blend(root.compact-height, root.height);
+
+                private property <length> big-width: root.wide ? self.width : root.solo-pane-width;
+                private property <length> big-size: root.wide
+                    ? root.big-cover(root.split-pane-width)
+                    + (root.big-cover(root.solo-pane-width) - root.big-cover(root.split-pane-width)) * root.solo
+                    : root.big-cover(root.solo-pane-width);
+                private property <length> big-x: (self.big-width - self.big-size) / 2;
+                private property <length> big-y: root.big-top(self.big-size);
+                private property <length> big-metadata-y: self.big-y + self.big-size + Theme.spacing-md;
+                private property <length> cover-size: root.blend(root.compact-height, self.big-size);
+
+                artwork := CoverArt {
+                    width: player-pane.cover-size;
+                    height: self.width;
+                    x: root.blend(0px, player-pane.big-x);
+                    y: root.blend(0px, player-pane.big-y);
+                    cover: root.surface;
+                    radius: Theme.radius-xl;
+                    icon-size: root.blend(Theme.icon-md, Theme.icon-xl);
+                }
+
+                metadata := HorizontalLayout {
+                    x: root.blend(root.compact-height + Theme.spacing-md, player-pane.big-x);
+                    y: root.blend((root.compact-height - Theme.control-xl) / 2, player-pane.big-metadata-y);
+                    width: root.blend(min(root.split-pane-width, root.width - root.bar-reserve - root.split-pane-x)
+                        - root.compact-height - Theme.spacing-md, player-pane.big-size);
+                    height: root.blend(Theme.control-xl, Theme.control-lg);
+                    spacing: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0;
+
+                        Text {
+                            text: Player.title-line;
+                            color: Theme.playback-ink;
+                            font-size: Theme.section-size;
+                            font-weight: Theme.font-weight-semibold;
+                            overflow: elide;
+                        }
+
+                        if Player.current-track.artists.length > 0: ArtistLinks {
+                            artists: Player.current-track.artists;
+                            font-size: Theme.body-size;
+                            text-color: Theme.playback-ink.with-alpha(0.76);
+                            hover-color: Theme.playback-ink;
+                            open-artist(artist) => { root.open-artist(artist); }
+                        }
+
+                        if Player.current-track.artists.length == 0: Text {
+                            text: Player.current-track.album;
+                            color: Theme.playback-ink.with-alpha(0.76);
+                            font-size: Theme.body-size;
+                            overflow: elide;
+                        }
+                    }
+
+                    PlaybackButton {
+                        width: root.blend(Theme.control-xl, Theme.control-md);
+                        height: self.width;
+                        label: Player.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
+                        icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                        is-active: Player.is-favorite;
+                        clicked => { Library.toggle-track-favorite(Player.current-track.id); }
+                    }
+
+                    more-button := PlaybackButton {
+                        width: root.blend(Theme.control-xl, Theme.control-md);
+                        height: self.width;
+                        label: @tr("Track actions");
+                        icon-commands: Icons.more-horizontal;
+                        clicked => { current-menu.show(); }
+                    }
+                }
+
+                controls := VerticalLayout {
+                    x: root.blend(0px, player-pane.big-x);
+                    y: root.blend(root.height - root.compact-controls-height - root.vertical-margin - root.compact-top,
+                        player-pane.big-metadata-y + Theme.control-lg + Theme.spacing-md);
+                    width: root.blend(root.split-pane-width, player-pane.big-size);
+                    height: root.blend(root.compact-controls-height, root.big-controls-height);
+                    alignment: center;
+                    spacing: root.blend(root.compact-spacing, Theme.spacing-md);
+
+                    VerticalLayout {
+                        PlaybackSlider {
+                            height: Theme.spacing-md;
+                            label: @tr("Playback position");
+                            value: root.position;
+                            changed(value) => {
+                                root.drag-position = value;
+                                root.seeking = true;
+                            }
+                            drag-ended(value) => {
+                                root.seeking = false;
+                                Player.seek(value);
+                                root.wake();
+                            }
+                        }
+
+                        Rectangle {
+                            height: Theme.spacing-md;
+
+                            Text {
+                                x: 0px;
+                                text: Format.track-duration(round(root.position * Player.duration));
+                                color: Theme.playback-ink.with-alpha(0.76);
+                                font-size: Theme.caption-size;
+                                font-family: Theme.font-mono;
+                            }
+
+                            Text {
+                                width: parent.width / 2;
+                                text: Player.quality-label;
+                                color: Theme.playback-ink.with-alpha(0.76);
+                                font-size: Theme.caption-size;
+                                horizontal-alignment: center;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                x: parent.width - self.width;
+                                text: "-" + Format.track-duration(round((1 - root.position) * Player.duration));
+                                color: Theme.playback-ink.with-alpha(0.76);
+                                font-size: Theme.caption-size;
+                                font-family: Theme.font-mono;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: root.blend(Theme.spacing-xl, Theme.spacing-md);
+                        cross-axis-alignment: center;
+
+                        PlaybackButton {
+                            width: root.blend(Theme.control-xl, Theme.control-md);
+                            height: min(self.width, root.play-size);
+                            label: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
+                            icon-commands: Icons.shuffle;
+                            toggled: Player.is-shuffled;
+                            clicked => { Player.toggle-shuffle(); }
+                        }
+
+                        PlaybackButton {
+                            width: root.blend(Theme.control-xl, Theme.control-md);
+                            height: min(self.width, root.play-size);
+                            label: @tr("Previous track");
+                            icon-commands: Icons.previous;
+                            clicked => { Player.previous(); }
+                        }
+
+                        play := PlaybackButton {
+                            label: Player.is-playing ? @tr("Pause") : @tr("Play");
+                            icon-commands: Player.is-playing ? Icons.pause : Icons.play;
+                            prominent: true;
+                            width: root.play-size;
+                            height: self.width;
+                            clicked => { Player.toggle-play(); }
+                        }
+
+                        PlaybackButton {
+                            width: root.blend(Theme.control-xl, Theme.control-md);
+                            height: min(self.width, root.play-size);
+                            label: @tr("Next track");
+                            icon-commands: Icons.next;
+                            clicked => { Player.next(); }
+                        }
+
+                        PlaybackButton {
+                            width: root.blend(Theme.control-xl, Theme.control-md);
+                            height: min(self.width, root.play-size);
+                            label: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off")
+                                : Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track");
+                            icon-commands: Icons.repeat;
+                            toggled: Player.repeat-mode != RepeatMode.off;
+                            badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
+                            clicked => { Player.cycle-repeat(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
+
+                        PlaybackButton {
+                            label: Player.is-muted ? @tr("Unmute") : @tr("Mute");
+                            icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
+                            clicked => { Player.toggle-mute(); }
+                        }
+
+                        volume := PlaybackSlider {
+                            visible: AudioOutputView.direct-status != DirectOutputStatus.active;
+                            label: @tr("Volume");
+                            value: Player.volume / 100;
+                            scroll-step: 0.05;
+                            scroll-step-fine: 0.01;
+                            changed(v) => {
+                                Player.volume = round(v * 100);
+                                Player.volume-changed(Player.volume);
+                            }
+                        }
+
+                        if AudioOutputView.direct-status != DirectOutputStatus.active: Text {
+                            width: Theme.control-md;
+                            text: round(Player.volume) + "%";
+                            color: Theme.playback-ink.with-alpha(0.76);
+                            font-size: Theme.caption-size;
+                            font-family: Theme.font-mono;
+                            horizontal-alignment: center;
+                        }
+
+                        if AudioOutputView.direct-status == DirectOutputStatus.active: Text {
+                            text: @tr("Adjust volume on your device");
+                            color: Theme.playback-ink.with-alpha(0.76);
+                            font-size: Theme.caption-size;
+                            overflow: elide;
+                            horizontal-stretch: 0;
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                HorizontalLayout {
+                    visible: self.opacity > 0;
+                    opacity: root.chrome ? 1 : 0;
+                    animate opacity {
+                        duration: Theme.duration-fast;
+                        enabled: !root.reduce-motion;
+                    }
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    height: Theme.now-playing-bar-height;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-sm;
+                    spacing: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    back-button := BarButton {
+                        icon-commands: Icons.chevron-left;
+                        label: @tr("Back");
+                        clicked => { root.dismissed(); }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    lyrics-button := BarButton {
+                        icon-commands: Icons.lyrics;
+                        label: @tr("Lyrics");
+                        toggled: root.show-lyrics;
+                        clicked => {
+                            root.lyrics-off = root.show-lyrics;
+                            root.show-queue = false;
+                            root.wake();
+                        }
+                    }
+
+                    queue-button := BarButton {
+                        icon-commands: Icons.queue;
+                        label: @tr("Queue");
+                        toggled: root.show-queue;
+                        clicked => {
+                            if root.show-queue {
+                                root.show-queue = false;
+                                root.lyrics-off = true;
+                            } else {
+                                Player.queue-panel-opened();
+                                root.show-queue = true;
+                            }
+                            root.wake();
+                        }
+                    }
+
+                    fullscreen-button := BarButton {
+                        icon-commands: root.fullscreen ? Icons.collapse : Icons.expand;
+                        label: root.fullscreen ? @tr("Exit fullscreen") : @tr("Enter fullscreen");
+                        clicked => { root.fullscreen-toggled(); }
+                    }
+
+                    if !root.fullscreen: BarButton {
+                        label: @tr("Minimize");
+                        icon-commands: Icons.minus;
+                        clicked => {
+                            play.focus();
+                            root.minimize();
+                        }
+                    }
+
+                    if !root.fullscreen: BarButton {
+                        label: root.maximized ? @tr("Restore") : @tr("Maximize");
+                        icon-commands: root.maximized ? Icons.clone : Icons.square;
+                        clicked => {
+                            play.focus();
+                            root.maximize-toggled();
+                        }
+                    }
+
+                    if !root.fullscreen: BarButton {
+                        label: @tr("Close");
+                        icon-commands: Icons.cancel;
+                        background: self.is-pressed ? Theme.title-bar-close-hover.darker(0.2)
+                            : self.has-hover ? Theme.title-bar-close-hover : transparent;
+                        clicked => {
+                            play.focus();
+                            root.close();
+                        }
+                    }
+                }
+            }
+
+            current-menu := TrackContextMenu {
+                anchor-x: clamp(more-button.absolute-position.x - root.absolute-position.x,
+                    Theme.spacing-sm, root.width - Theme.menu-width - Theme.spacing-sm);
+                anchor-y: more-button.absolute-position.y - root.absolute-position.y + more-button.height;
+                height-limit: root.height - 2 * Theme.spacing-sm;
+                song: { track: Player.current-track, cover: Player.cover };
+                queue-actions: false;
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id) => { root.open-album(id); }
+                navigated => { root.navigated(); }
+            }
+
+            TouchArea {
+                enabled: root.hiding-pointer;
+                mouse-cursor: none;
+            }
+        }
+    }
+}

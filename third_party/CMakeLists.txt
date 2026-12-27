@@ -13,14 +13,21 @@ set(SLINT_FEATURE_RENDERER_SKIA ON)
 set(SLINT_FEATURE_RENDERER_FEMTOVG OFF)
 set(SLINT_FEATURE_INTERPRETER OFF)
 
+set(slint_patch "${CMAKE_CURRENT_LIST_DIR}/slint-kawarp.patch")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${slint_patch}")
+file(SHA256 "${slint_patch}" slint_patch_hash)
+
 FetchContent_Declare(
   Slint
   GIT_REPOSITORY https://github.com/slint-ui/slint.git
   GIT_TAG e436f546f71481d786cbc2a74316b1be1ef678c1 # v1.19.0
+  PATCH_COMMAND "${CMAKE_COMMAND}" -DPATCH_HASH=${slint_patch_hash} -P "${CMAKE_CURRENT_LIST_DIR}/patch-slint.cmake"
   SOURCE_SUBDIR api/cpp
 )
 set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(Slint)
+set_property(TARGET slint_cpp APPEND PROPERTY CORROSION_ENVIRONMENT_VARIABLES
+    "SLIDAL_KAWARP_RS=${PROJECT_SOURCE_DIR}/crates/kawarp/lib.rs")
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 if (WIN32 AND SLIDAL_STATIC_CRT AND TARGET slint_cpp)

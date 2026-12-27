@@ -1,3 +1,5 @@
+import { Icons } from "../../icons.slint";
+import { IconButton } from "../primitives/icon-button.slint";
 import { Theme } from "../../theme.slint";
 import { Player, Lyrics } from "../../states/index.slint";
 import { ActionButton } from "../primitives/action-button.slint";
@@ -6,39 +8,115 @@ import { LyricLineView } from "lyric-line-view.slint";
 export component LyricsPanel inherits Rectangle {
     in property <length> bottom-inset: 0px;
     in property <bool> docked: false;
+    in property <bool> expanded: false;
+    in property <length> lyric-size: Theme.active-lyric-size;
+    in property <bool> reduce-motion: false;
+    in property <bool> restore-expand-focus: false;
     callback lyrics-dismissed();
+    callback expand-requested();
 
-    background: Theme.page-bg-raised;
-    border-top-left-radius: Theme.radius-xl;
+    changed restore-expand-focus => {
+        if root.restore-expand-focus {
+            expand-button.focus();
+        }
+    }
+
+    background: root.expanded ? transparent : Theme.page-bg-raised;
+    border-top-left-radius: root.expanded ? 0px : Theme.radius-xl;
     clip: true;
 
     private property <bool> follow: true;
+    private property <int> anchored-index: -1;
+    private property <int> step: 0;
+    private property <length> travel: 0px;
+    private property <int> pending-index: -1;
+    private property <int> playback-index: Lyrics.active-index;
+    private property <int> selected-index: root.pending-index >= 0 ? root.pending-index : root.playback-index;
+    private property <bool> in-gap: root.selected-index >= 0 && root.selected-index < root.line-count
+        && Lyrics.lines[root.selected-index].is-gap;
+    private property <int> current-index: !root.expanded && root.in-gap ? root.selected-index - 1 : root.selected-index;
+    private property <bool> animate-scroll: false;
+
+    changed playback-index => {
+        if root.playback-index == root.pending-index {
+            root.pending-index = -1;
+            seek-timeout.stop();
+        }
+    }
+
+    seek-timeout := Timer {
+        interval: 1s;
+        running: false;
+        triggered => {
+            self.stop();
+            root.pending-index = -1;
+        }
+    }
+
+    private property <length> anchor: min(root.height * 0.45, max(0px, root.height - 3 * root.lyric-size - Theme.spacing-lg));
+
+    changed current-index => {
+        if root.expanded && root.current-index < 0 {
+            root.note-active-line(root.anchor);
+        }
+    }
+    private property <length> follow-target: 1px;
+    private property <length> edge-height: root.expanded ? min(Theme.lyrics-edge-height, root.height / 6) : 0px;
     private property <length> active-line-y: 0px;
     private property <int> line-count: Lyrics.lines.length;
-    private property <bool> panel-visible: Lyrics.visible;
+    private property <bool> panel-visible: root.expanded || Lyrics.visible;
+    private property <int> track-id: Player.current-track.id;
 
-    function scroll-to-active() {
+    changed track-id => {
+        root.pending-index = -1;
+        root.follow = true;
+        root.active-line-y = root.expanded ? root.anchor : 0px;
+        root.scroll-to-active(false);
+    }
+
+    function scroll-to-active(recenter: bool) {
         let max-scroll = Math.max(0px, lyric-scroll.content-height - lyric-scroll.height);
-        let ideal = root.active-line-y - lyric-scroll.height * 0.2;
-        lyric-scroll.content-y = -Math.min(max-scroll, Math.max(0px, ideal));
+        let reading-position = root.expanded ? root.anchor : lyric-scroll.height * 0.2;
+        let ideal = root.expanded && root.current-index < 0 ? 0px : root.active-line-y - reading-position;
+        let target = -Math.min(max-scroll, Math.max(0px, ideal));
+        if root.expanded {
+            if target == root.follow-target && root.current-index == root.anchored-index {
+                return;
+            }
+            root.animate-scroll = recenter || (root.follow-target <= 0px && root.current-index != root.anchored-index
+                && root.current-index != root.anchored-index + 1);
+            if !root.animate-scroll && root.current-index == root.anchored-index + 1 && root.follow-target <= 0px && target < root.follow-target {
+                root.travel = root.follow-target - target;
+                root.step += 1;
+            } else if target != root.follow-target {
+                root.travel = 0px;
+            }
+            root.anchored-index = root.current-index;
+            root.follow-target = target;
+        }
+        lyric-scroll.content-y = target;
     }
 
     function note-active-line(y: length) {
         root.active-line-y = y;
         if root.follow {
-            root.scroll-to-active();
+            root.scroll-to-active(false);
         }
     }
 
     changed line-count => {
+        root.pending-index = -1;
+        root.follow-target = root.expanded && root.current-index < 0 ? 0px : 1px;
+        root.anchored-index = -1;
+        root.travel = 0px;
         root.follow = true;
-        root.active-line-y = 0px;
+        root.active-line-y = root.expanded ? root.anchor : 0px;
     }
 
     changed panel-visible => {
         if root.panel-visible {
             root.follow = true;
-            root.scroll-to-active();
+            root.scroll-to-active(false);
         }
         root.sync-escape-focus();
     }
@@ -47,14 +125,26 @@ export component LyricsPanel inherits Rectangle {
     changed docked => { root.sync-escape-focus(); }
 
     function sync-escape-focus() {
-        if Lyrics.visible && !root.docked {
+        if Lyrics.visible && !root.docked && !root.expanded {
             escape-scope.focus();
+        }
+    }
+
+    resume-follow := Timer {
+        interval: 6s;
+        running: false;
+        triggered => {
+            self.stop();
+            if !root.follow {
+                root.follow = true;
+                root.scroll-to-active(true);
+            }
         }
     }
 
     escape-scope := FocusScope {
         key-pressed(event) => {
-            if (Lyrics.visible && !root.docked && event.text == Key.Escape) {
+            if (Lyrics.visible && !root.docked && !root.expanded && event.text == Key.Escape) {
                 root.lyrics-dismissed();
                 accept
             } else {
@@ -69,11 +159,23 @@ export component LyricsPanel inherits Rectangle {
 
     VerticalLayout {
         Rectangle {
-            height: Theme.control-xl;
+            visible: !root.expanded;
+            height: root.expanded ? 0px : Theme.control-xl;
+
+            expand-button := IconButton {
+                x: parent.width - self.width - Theme.spacing-sm;
+                y: (parent.height - self.height) / 2;
+                visible: !root.expanded && root.panel-visible;
+                is-disabled: !Player.has-track;
+                icon-commands: Icons.expand;
+                icon-viewbox: 640;
+                label: @tr("Expand lyrics");
+                clicked => { root.expand-requested(); }
+            }
 
             Text {
                 x: Theme.spacing-lg;
-                width: parent.width - 2 * Theme.spacing-lg;
+                width: Math.max(0px, expand-button.x - self.x - Theme.spacing-sm);
                 height: 100%;
                 text: Player.title-line;
                 font-size: Theme.small-size;
@@ -89,33 +191,122 @@ export component LyricsPanel inherits Rectangle {
             content-height: lyric-list.preferred-height;
             content-width: self.width;
             animate content-y {
-                duration: Theme.duration-fast;
-                easing: ease-out;
+                duration: root.expanded ? Theme.duration-normal : Theme.duration-fast;
+                enabled: !root.reduce-motion && (!root.expanded || root.animate-scroll);
+                easing: root.expanded ? cubic-bezier(0.2, 0, 0.2, 1) : ease-out;
             }
-            flicked => { root.follow = false; }
+
+            changed height => {
+                if root.expanded && root.follow {
+                    root.scroll-to-active(false);
+                }
+            }
+
+            flicked => {
+                if root.expanded {
+                    resume-follow.stop();
+                    resume-follow.start();
+                }
+                root.follow = false;
+                root.animate-scroll = false;
+                root.travel = 0px;
+                root.follow-target = 1px;
+            }
 
             lyric-list := VerticalLayout {
                 y: 0;
                 width: parent.width;
                 height: self.preferred-height;
-                padding-top: Theme.spacing-xl;
-                padding-bottom: root.bottom-inset;
+                padding-top: root.expanded ? root.anchor + Theme.control-xl + Theme.spacing-md : Theme.spacing-xl;
+                padding-bottom: root.expanded ? root.height - root.anchor : root.bottom-inset;
 
-                for line[i] in Lyrics.lines: LyricLineView {
-                    time-ms: line.time-ms;
-                    lyric-text: line.text;
-                    is-gap: line.is-gap;
-                    is-active: i == Lyrics.active-index;
-                    is-past: i < Lyrics.active-index;
-                    right-to-left: Lyrics.right-to-left;
-                    activated(ms) => {
-                        if Player.duration > 0 {
-                            Player.seek(ms * 1.0 / 1000.0 / Player.duration);
-                        }
+                for line[i] in Lyrics.lines: slot := Rectangle {
+                    height: root.expanded && line.is-gap ? Theme.control-xl + Theme.spacing-md : row.preferred-height;
+                    private property <int> distance: i - root.current-index;
+                    private property <int> lag: Math.clamp(self.distance, 0, 4);
+                    private property <float> phase: root.step;
+                    animate phase {
+                        enabled: root.expanded && root.follow && !root.reduce-motion && !line.is-gap && self.distance >= -1 && self.distance <= 6;
+                        delay: self.lag * Theme.lyric-stagger;
+                        duration: Theme.lyric-rise + self.lag * Theme.lyric-stagger;
+                        easing: cubic-bezier(0.24, 0.48, 0.26, 1);
                     }
-                    became-active(y) => { root.note-active-line(y); }
+
+                    row := LyricLineView {
+                        y: root.travel * Math.clamp(root.step - slot.phase, 0, 1);
+                        width: root.width;
+                        height: parent.height;
+                        visible: !root.expanded || !line.is-gap;
+                        distance: slot.distance;
+                        following: root.follow;
+                        slot-y: slot.y;
+                        time-ms: line.time-ms;
+                        lyric-text: line.text;
+                        is-gap: line.is-gap;
+                        is-active: i == root.current-index;
+                        is-past: i < root.current-index;
+                        right-to-left: Lyrics.right-to-left;
+                        expanded: root.expanded;
+                        lyric-size: root.lyric-size;
+                        viewport-offset: lyric-scroll.content-y;
+                        viewport-height: lyric-scroll.height;
+                        edge-height: root.edge-height;
+                        reduce-motion: root.reduce-motion;
+                        activated(ms) => {
+                            if Player.duration > 0 {
+                                if root.expanded {
+                                    resume-follow.stop();
+                                    seek-timeout.stop();
+                                    root.pending-index = i == root.playback-index ? -1 : i;
+                                    if root.pending-index >= 0 {
+                                        seek-timeout.start();
+                                    }
+                                    root.follow = true;
+                                    root.active-line-y = slot.y;
+                                    root.scroll-to-active(true);
+                                    Player.seek((ms - Lyrics.offset-ms) * 1.0 / 1000.0 / Player.duration);
+                                } else {
+                                    Player.seek(ms * 1.0 / 1000.0 / Player.duration);
+                                }
+                            }
+                        }
+                        became-active(y) => { root.note-active-line(y); }
+                    }
                 }
             }
+        }
+    }
+
+    if root.expanded && root.follow && root.line-count > 0: Rectangle {
+        private property <float> arrival: root.step;
+        animate arrival {
+            enabled: root.in-gap && !root.reduce-motion;
+            duration: Theme.lyric-rise;
+            easing: cubic-bezier(0.24, 0.48, 0.26, 1);
+        }
+        private property <float> presence: root.current-index < 0 || root.in-gap ? 1 : 0;
+        animate presence {
+            duration: Theme.duration-fast;
+            easing: ease-out;
+        }
+        visible: self.presence > 0;
+        opacity: self.presence;
+        width: Theme.control-xl;
+        height: Theme.control-xl;
+        x: Lyrics.right-to-left ? root.width - Theme.spacing-lg - self.width : Theme.spacing-lg;
+        y: root.anchor + root.travel * Math.clamp(root.step - self.arrival, 0, 1)
+            - (root.reduce-motion ? 0px : Theme.spacing-sm * (1 - self.presence));
+        transform-scale: root.reduce-motion ? 1 : 0.5 + self.presence * 0.5;
+        for i in 3: Rectangle {
+            width: root.lyric-size * 0.34;
+            height: self.width;
+            border-radius: self.width / 2;
+            x: i * self.width * 1.7;
+            y: (parent.height - self.height) / 2;
+            background: Theme.playback-ink;
+            drop-shadow-color: Theme.lyric-glow;
+            drop-shadow-blur: 2 * root.lyric-size * Theme.lyric-glow-ratio;
+            opacity: root.reduce-motion || !Player.is-playing ? 1 : 0.86 + 0.14 * sin(360deg * animation-tick() / 1600ms - i * 65deg);
         }
     }
 
@@ -125,13 +316,13 @@ export component LyricsPanel inherits Rectangle {
         y: parent.height - self.height - root.bottom-inset;
         clicked => {
             root.follow = true;
-            root.scroll-to-active();
+            root.scroll-to-active(true);
             escape-scope.focus();
         }
     }
 
     if Lyrics.loading: Rectangle {
-        background: Theme.page-bg-raised;
+        background: root.expanded ? transparent : Theme.page-bg-raised;
 
         VerticalLayout {
             alignment: center;
@@ -162,7 +353,7 @@ export component LyricsPanel inherits Rectangle {
         width: parent.width - 2 * Theme.spacing-lg;
         text: Lyrics.error != "" ? Lyrics.error : @tr("No lyrics available");
         font-size: Theme.body-size;
-        color: Lyrics.error != "" ? Theme.text-secondary : Theme.text-tertiary;
+        color: root.expanded ? Theme.playback-ink.with-alpha(0.76) : Lyrics.error != "" ? Theme.text-secondary : Theme.text-tertiary;
         wrap: word-wrap;
         horizontal-alignment: center;
     }

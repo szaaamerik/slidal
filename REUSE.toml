@@ -5,7 +5,7 @@ path = [
     ".clang-format", ".clang-tidy", ".gitattributes", ".gitignore",
     ".github/**", "CMakeLists.txt", "README.md", "SECURITY.md",
     "slint-project.json", "crates/**", "platform/**", "src/**", "translations/**", "ui/**",
-    "resources/slidal.*", "resources/slidal-preview.png", "third_party/CMakeLists.txt", "third_party/faad/UPSTREAM",
+    "resources/slidal.*", "resources/slidal-preview.png", "third_party/CMakeLists.txt", "third_party/patch-slint.cmake", "third_party/faad/UPSTREAM",
 ]
 SPDX-FileCopyrightText = "2026 Slidal contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
@@ -71,3 +71,14 @@ path = [
 # The upstream headers identify the tables as non-copyrightable facts.
 SPDX-FileCopyrightText = "NONE"
 SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
+path = ["src/controllers/player/kawarp.cpp", "crates/kawarp/kawarp.wgsl", "crates/kawarp/lib.rs"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Better Lyrics", "2026 Slidal contributors"]
+SPDX-License-Identifier = "MIT AND GPL-3.0-only"
+
+[[annotations]]
+path = "third_party/slint-kawarp.patch"
+SPDX-FileCopyrightText = ["SixtyFPS GmbH", "2026 Slidal contributors"]
+SPDX-License-Identifier = "GPL-3.0-only"

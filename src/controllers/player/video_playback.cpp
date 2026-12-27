@@ -1,3 +1,4 @@
+#include "video_frame.h"
 #include "video_playback.h"
 #include "playback_error.h"
 #include "controllers/ui_error.h"
@@ -295,19 +296,7 @@ void VideoPlayback::apply_video_frame()
         return;
 
     auto &player = window_->global<Player>();
-    const auto row_bytes = static_cast<std::size_t>(frame->width) * sizeof(slint::Rgba8Pixel);
-    slint::SharedPixelBuffer<slint::Rgba8Pixel> buffer;
-    if (frame->stride == static_cast<std::ptrdiff_t>(row_bytes)) {
-        buffer = {frame->width, frame->height, reinterpret_cast<const slint::Rgba8Pixel *>(frame->rgba)};
-    } else {
-        buffer = {frame->width, frame->height};
-        auto *destination = buffer.begin();
-        for (std::uint32_t row = 0; row < frame->height; ++row) {
-            std::memcpy(destination + static_cast<std::size_t>(row) * frame->width,
-                        frame->rgba + static_cast<std::ptrdiff_t>(row) * frame->stride, row_bytes);
-        }
-    }
-    player.set_video_frame(slint::Image(std::move(buffer)));
+    player.set_video_frame(video_frame_image(*frame));
     if (player.get_quality_label().empty())
         player.set_quality_label(slint::SharedString{video_quality_label(frame->source_height)});
 }
