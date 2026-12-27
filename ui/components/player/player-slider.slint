@@ -1,5 +1,7 @@
 import { ControlFocusScope, FocusCues } from "../../focus-cues.slint";
 import { Theme } from "../../theme.slint";
+import { Format } from "../../format.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
 
 export component PlayerSlider inherits Rectangle {
     in-out property <float> value: 0;
@@ -12,12 +14,14 @@ export component PlayerSlider inherits Rectangle {
     in property <length> knob-size: 8px;
     in property <float> scroll-step: 0;
     in property <float> scroll-step-fine: 0;
+    in property <int> preview-duration: 0;
 
     callback changed(float);
     callback drag-ended(float);
 
     out property <bool> dragging: touch.dragging;
     private property <float> v: Math.clamp(root.value, 0, 1);
+    private property <float> pointer-v: Math.clamp(touch.mouse-x / self.width, 0, 1);
 
     height: Theme.control-sm;
     min-width: 48px;
@@ -117,6 +121,27 @@ export component PlayerSlider inherits Rectangle {
                     reject
                 }
             }
+        }
+    }
+
+    if root.preview-duration > 0: PopupPanel {
+        x: Math.clamp(root.pointer-v * root.width - self.width / 2, 0px, root.width - self.width);
+        y: -self.height - Theme.spacing-xs;
+        width: preview-time.preferred-width + 2 * Theme.spacing-sm;
+        height: Theme.control-sm;
+        opacity: touch.has-hover || touch.pressed ? 1 : 0;
+        animate opacity { duration: Theme.duration-fast; }
+
+        preview-time := Text {
+            width: 100%;
+            height: 100%;
+            text: Format.track-duration(Math.round(root.pointer-v * root.preview-duration));
+            font-family: Theme.font-mono;
+            font-size: Theme.caption-size;
+            color: Theme.text-primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
         }
     }
 }

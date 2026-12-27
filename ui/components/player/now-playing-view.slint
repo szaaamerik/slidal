@@ -487,6 +487,7 @@ export component NowPlayingView inherits Rectangle {
                         PlaybackSlider {
                             height: Theme.spacing-md;
                             label: @tr("Playback position");
+                            preview-duration: Player.duration;
                             value: root.position;
                             changed(value) => {
                                 root.drag-position = value;

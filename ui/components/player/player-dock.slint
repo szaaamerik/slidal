@@ -205,6 +205,7 @@ export component PlayerDock inherits Rectangle {
                     label: @tr("Playback position");
                     value: root.seeking-drag ? root.drag-value : Player.progress;
                     height: 16px;
+                    preview-duration: Player.duration;
                     changed(v) => {
                         root.seeking-drag = true;
                         root.drag-value = v;
