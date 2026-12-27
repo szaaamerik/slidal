@@ -31,6 +31,7 @@ class ArtistController
     void open_top_tracks(std::string_view artist_id);
     void set_track_favorite(int track_id, bool favorite);
     void set_following(const std::string &artist_id, bool following);
+    void set_blocked(const std::string &artist_id, bool blocked);
     void refresh_favorites(tidal::fav_kind kind);
 
   private:

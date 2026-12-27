@@ -17,6 +17,7 @@ export component SongListRow inherits VerticalLayout {
     in property <bool> shows-track-analysis: false;
     in property <length> key-width;
     in property <bool> shows-date-added: false;
+    in property <bool> shows-credit: false;
     in property <bool> shows-disc-header: false;
     in property <bool> removable: false;
     in property <string> remove-label: @tr("Remove");
@@ -60,6 +61,7 @@ export component SongListRow inherits VerticalLayout {
         show-track-analysis: root.shows-track-analysis;
         key-width: root.key-width;
         show-date-added: root.shows-date-added;
+        show-credit: root.shows-credit;
         removable: root.removable;
         remove-label: root.remove-label;
 

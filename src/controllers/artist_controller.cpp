@@ -58,6 +58,8 @@ void ArtistController::open(std::string_view artist_id)
     view.set_loading(true);
     view.set_is_following(
         favorites_.is_favorite(tidal::fav_kind::artist, std::string{artist_id}));
+    view.set_is_blocked(
+        favorites_.is_favorite(tidal::fav_kind::blocked_artist, std::string{artist_id}));
     view.set_share_url(slint::SharedString{"https://listen.tidal.com/artist/" +
                                            std::string{artist_id}});
 
@@ -418,9 +420,22 @@ void ArtistController::set_following(const std::string &artist_id, bool followin
         view.set_is_following(following);
 }
 
+void ArtistController::set_blocked(const std::string &artist_id, bool blocked)
+{
+    auto &view = window_->global<ArtistView>();
+    if (std::string_view(view.get_artist_id()) == artist_id)
+        view.set_is_blocked(blocked);
+}
+
 void ArtistController::refresh_favorites(tidal::fav_kind kind)
 {
     auto &view = window_->global<ArtistView>();
+    if (kind == tidal::fav_kind::blocked_artist) {
+        const auto artist_id = view.get_artist_id();
+        if (!artist_id.empty())
+            view.set_is_blocked(favorites_.is_favorite(kind, artist_id));
+        return;
+    }
     if (kind == tidal::fav_kind::artist) {
         const auto artist_id = view.get_artist_id();
         if (!artist_id.empty())

@@ -4,6 +4,7 @@
 
 #include "controllers/album_controller.h"
 #include "controllers/artist_controller.h"
+#include "controllers/artist_credits_controller.h"
 #include "controllers/collaboration_controller.h"
 #include "controllers/connect_controller.h"
 #include "controllers/cover_loader.h"
@@ -61,6 +62,7 @@ class AppWindowController
             Feed,
             AlbumCredits,
             TrackCredits,
+            ArtistCredits,
             Playlist,
             Search,
             LibraryCollection,
@@ -101,6 +103,7 @@ class AppWindowController
     void load_card_songs(MediaCardRef target, bool shuffled, bool queued, std::string cursor,
                          std::shared_ptr<slint::VectorModel<Song>> songs, std::uint64_t session);
     void notify_favorite_error(const tidal::Error &error);
+    void toggle_artist_block(std::string id, slint::SharedString name);
 
     single_instance::Guard instance_guard_;
     slint::ComponentHandle<AppWindow> window_;
@@ -123,6 +126,7 @@ class AppWindowController
     ActivityController activity_;
     RadioController radio_;
     CreditsController credits_;
+    ArtistCreditsController artist_credits_;
     LyricsController lyrics_;
     PersonalMixesLoader mixes_;
     FeedModuleController feed_module_;

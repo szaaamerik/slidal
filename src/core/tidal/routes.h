@@ -71,6 +71,21 @@ inline Route user_artists()
     return {openapi_base, "userCollectionArtists/me/relationships/items", jsonapi_accept, true};
 }
 
+inline Route blocked_artists()
+{
+    return {openapi_base, "userRecommendationBlocks/me/relationships/artists", jsonapi_accept, true};
+}
+
+inline Route contributor_page()
+{
+    return {desktop_base, "pages/contributor", "application/json", true};
+}
+
+inline Route page_data(std::string path)
+{
+    return {desktop_base, std::move(path), "application/json", true};
+}
+
 inline Route user_daily_mixes()
 {
     return {openapi_base, "userDailyMixes/me/relationships/items", jsonapi_accept, true};

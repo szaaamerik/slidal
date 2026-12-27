@@ -10,6 +10,7 @@ export component ComboBox inherits Rectangle {
     in property <string> placeholder: @tr("Select an option");
     in property <string> label;
     in property <bool> enabled: true;
+    in property <bool> fit-content: false;
     in-out property <int> current-index: -1;
     out property <string> current-value: root.has-selection ? root.model[root.current-index] : "";
     callback selected(int, string);
@@ -17,7 +18,12 @@ export component ComboBox inherits Rectangle {
     private property <bool> has-selection: root.current-index >= 0 && root.current-index < root.model.length;
     private property <bool> can-open: root.enabled && root.model.length > 0;
     private property <int> highlighted-index: -1;
-    private property <length> visible-height: Math.min(6, root.model.length) * Theme.control-md;
+    private property <length> visible-height:
+        (root.fit-content ? root.model.length : Math.min(6, root.model.length)) * Theme.control-md;
+    private property <length> options-width: root.fit-content
+        ? Math.max(root.width, widest-option.preferred-width + 2 * Theme.spacing-sm + Theme.spacing-md + Theme.icon-sm)
+            + 2 * Theme.spacing-xs
+        : Math.max(Theme.menu-width, root.width + 2 * Theme.spacing-xs);
 
     width: trigger-layout.preferred-width;
     height: Theme.control-md;
@@ -52,6 +58,17 @@ export component ComboBox inherits Rectangle {
     changed can-open => {
         if !root.can-open {
             options.close();
+        }
+    }
+
+    widest-option := VerticalLayout {
+        visible: false;
+
+        for value in root.fit-content ? root.model : [] : Text {
+            text: value;
+            font-size: Theme.body-size;
+            font-weight: Theme.font-weight-medium;
+            accessible-role: none;
         }
     }
 
@@ -109,9 +126,9 @@ export component ComboBox inherits Rectangle {
     }
 
     options := PopupWindow {
-        x: 0;
+        x: root.fit-content ? root.width - self.width : 0;
         y: root.height + Theme.spacing-xs;
-        width: Math.max(Theme.menu-width, root.width + 2 * Theme.spacing-xs);
+        width: root.options-width;
         height: root.visible-height + 2 * Theme.spacing-xs;
         close-policy: close-on-click-outside;
         forward-focus: options-focus;

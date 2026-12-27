@@ -1,0 +1,122 @@
+import { Theme } from "../theme.slint";
+import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { ArtistCreditsView, Layout, Library, Navigation, Player } from "../states/index.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { ComboBox } from "../components/primitives/combo-box.slint";
+import { LinkText } from "../components/primitives/link-text.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+
+export component ArtistCreditsPage inherits PageSurface {
+    private property <bool> loaded: !ArtistCreditsView.loading
+        && (ArtistCreditsView.error == "" || ArtistCreditsView.loaded-count > 0);
+
+    VerticalLayout {
+        padding-left: Theme.spacing-xl;
+        padding-right: Theme.spacing-xl;
+        padding-top: Theme.spacing-xl;
+
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            vertical-stretch: 0;
+
+            Text {
+                text: @tr("Credits for");
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+
+            LinkText {
+                text: ArtistCreditsView.artist-name;
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                text-color: Theme.text-secondary;
+                clicked => { Navigation.open-card(MediaKind.artist, ArtistCreditsView.artist-id); }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            if ArtistCreditsView.roles.length > 1: VerticalLayout {
+                alignment: center;
+
+                ComboBox {
+                    label: @tr("Role");
+                    fit-content: true;
+                    model: ArtistCreditsView.roles;
+                    current-index <=> ArtistCreditsView.role-index;
+                    selected(index, value) => { ArtistCreditsView.select-role(index); }
+                }
+            }
+        }
+
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
+
+        if ArtistCreditsView.loading || (!root.loaded && ArtistCreditsView.error != ""): LoadState {
+            vertical-stretch: 1;
+            loading: ArtistCreditsView.loading;
+            loading-text: @tr("Loading credits...");
+            error: ArtistCreditsView.error;
+        }
+
+        if ArtistCreditsView.error != "" || ArtistCreditsView.incomplete: HorizontalLayout {
+            vertical-stretch: 0;
+            spacing: Theme.spacing-md;
+            padding-bottom: Theme.spacing-md;
+            alignment: start;
+
+            if ArtistCreditsView.incomplete: Text {
+                text: @tr("Some tracks couldn't be loaded.");
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                vertical-alignment: center;
+            }
+
+            ActionButton {
+                label: @tr("Retry");
+                clicked => { ArtistCreditsView.retry(); }
+            }
+        }
+
+        if root.loaded: SongListView {
+            vertical-stretch: 1;
+            songs: ArtistCreditsView.tracks;
+            show-credit: true;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: Layout.page-bottom-inset;
+            empty-text: ArtistCreditsView.loading-more ? @tr("Loading credits...") : @tr("No credits listed");
+
+            play(index) => {
+                Player.play-context(ArtistCreditsView.tracks, index, {
+                    kind: PlaybackContext.artist,
+                    id: ArtistCreditsView.artist-id,
+                    title: ArtistCreditsView.artist-name
+                });
+            }
+
+            toggle-favorite(index) => {
+                if (ArtistCreditsView.tracks[index].track.is-video) {
+                    Library.toggle-video-favorite(ArtistCreditsView.tracks[index].track.id);
+                } else {
+                    Library.toggle-track-favorite(ArtistCreditsView.tracks[index].track.id);
+                }
+            }
+
+            open-artist(artist) => {
+                Navigation.open-artist(artist.id);
+            }
+
+            open-album(index) => {
+                Navigation.open-album(ArtistCreditsView.tracks[index].track.album-id);
+            }
+        }
+    }
+}

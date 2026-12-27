@@ -1964,3 +1964,42 @@ msgstr "Sprawdź teraz"
 
 msgid "Check for updates now"
 msgstr "Sprawdź aktualizacje teraz"
+
+msgid "Block artist"
+msgstr "Zablokuj wykonawcę"
+
+msgid "Unblock artist"
+msgstr "Odblokuj wykonawcę"
+
+msgid "Credits for"
+msgstr "Udział w utworach:"
+
+msgid "Role"
+msgstr "Rola"
+
+msgid "Roles"
+msgstr "Role"
+
+msgid "All roles"
+msgstr "Wszystkie role"
+
+msgid "Some tracks couldn't be loaded."
+msgstr "Nie udało się wczytać części utworów."
+
+msgid "More"
+msgstr "Więcej"
+
+msgid "Blocked. This artist won't be recommended to you."
+msgstr "Zablokowano. Ten wykonawca nie będzie Ci polecany."
+
+msgid "Blocked {}"
+msgstr "Zablokowano: {}"
+
+msgid "Unblocked {}"
+msgstr "Odblokowano: {}"
+
+msgid "Couldn't load credits"
+msgstr "Nie udało się wczytać informacji o twórcach"
+
+msgid "Couldn't update blocked artists"
+msgstr "Nie udało się zaktualizować listy zablokowanych wykonawców"

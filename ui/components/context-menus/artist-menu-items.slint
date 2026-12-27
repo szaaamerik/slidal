@@ -1,0 +1,45 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { ArtistActions, Navigation } from "../../states/index.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+
+component ArtistMenuItem inherits MenuItem {
+    fit-content: true;
+}
+
+export component ArtistMenuItems inherits VerticalLayout {
+    in property <string> artist-id;
+    in property <string> name;
+
+    private property <bool> blocked: ArtistActions.is-blocked(root.artist-id);
+
+    callback done();
+
+    spacing: Theme.spacing-xs;
+
+    ArtistMenuItem {
+        text: @tr("Credits");
+        icon-commands: Icons.circle-info;
+        icon-viewbox: 640;
+        clicked => {
+            Navigation.open-artist-credits(root.artist-id, root.name);
+            root.done();
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    ArtistMenuItem {
+        text: root.blocked ? @tr("Unblock artist") : @tr("Block artist");
+        icon-commands: Icons.block;
+        icon-viewbox: 640;
+        danger: !root.blocked;
+        clicked => {
+            ArtistActions.toggle-block(root.artist-id, root.name);
+            root.done();
+        }
+    }
+}

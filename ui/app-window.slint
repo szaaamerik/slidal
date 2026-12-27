@@ -50,6 +50,7 @@ import { ActivityPage } from "pages/activity-page.slint";
 import { ActivityView } from "states/activity-view.slint";
 import { RadioPage } from "pages/radio-page.slint";
 import { CreditsPage } from "pages/credits-page.slint";
+import { ArtistCreditsPage } from "pages/artist-credits-page.slint";
 import { CreditsView, CreditPerson, CreditRole, CreditSection } from "states/credits-view.slint";
 import { FeedModulePage } from "pages/feed-module-page.slint";
 import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
@@ -88,6 +89,8 @@ import {
     AlbumView,
     ArtistView,
     ArtistTopTracksView,
+    ArtistActions,
+    ArtistCreditsView,
     FeedModuleView,
     RadioView,
     Navigation,
@@ -138,6 +141,8 @@ export {
     AlbumView,
     ArtistView,
     ArtistTopTracksView,
+    ArtistActions,
+    ArtistCreditsView,
     FeedModuleView,
     RadioView,
     Navigation,
@@ -544,6 +549,7 @@ export component AppWindow inherits Window {
                         page: NavPage.artist-top-tracks;
                     }
 
+                    ArtistCreditsPage { page: NavPage.artist-credits; }
                     ActivityPage { page: NavPage.feed; }
                     FeedModulePage { page: NavPage.feed-module; }
 

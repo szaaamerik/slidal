@@ -21,6 +21,8 @@ import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { DetailHeader } from "../components/media/detail-header.slint";
+import { PopupPanel } from "../components/primitives/popup-panel.slint";
+import { ArtistMenuItems } from "../components/context-menus/artist-menu-items.slint";
 
 export component ArtistPage inherits PageSurface {
     callback play-artist;
@@ -54,6 +56,13 @@ export component ArtistPage inherits PageSurface {
             icon: Icons.account;
             icon-viewbox: 640;
             title: ArtistView.name;
+
+            if ArtistView.is-blocked: Text {
+                text: @tr("Blocked. This artist won't be recommended to you.");
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
 
             if ArtistView.fan-count > 0: Text {
                 text: root.format-fan-count(ArtistView.fan-count);
@@ -126,6 +135,43 @@ export component ArtistPage inherits PageSurface {
                 is-active: ArtistView.is-following;
                 clicked => {
                     Library.toggle-artist-follow();
+                }
+            }
+
+            Rectangle {
+                width: more-button.width;
+                height: more-button.height;
+
+                more-button := ActionButton {
+                    label: @tr("More");
+                    icon-commands: Icons.more-horizontal;
+                    icon-viewbox: 640;
+                    icon-only: true;
+                    is-disabled: ArtistView.artist-id == "";
+                    clicked => { artist-menu.show(); }
+                }
+
+                artist-menu := PopupWindow {
+                    x: 0;
+                    y: more-button.height + Theme.spacing-xs;
+                    width: menu-layout.preferred-width;
+                    height: menu-layout.preferred-height;
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+
+                            ArtistMenuItems {
+                                artist-id: ArtistView.artist-id;
+                                name: ArtistView.name;
+                                done => { artist-menu.close(); }
+                            }
+                        }
+                    }
                 }
             }
 

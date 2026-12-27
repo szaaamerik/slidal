@@ -1,5 +1,10 @@
 export global UiMessages {
     public function add-anyway() -> string { return @tr("Add anyway"); }
+    public function all-roles() -> string { return @tr("All roles"); }
+    public function artist-blocked(name: string) -> string { return @tr("Blocked {}", name); }
+    public function artist-unblocked(name: string) -> string { return @tr("Unblocked {}", name); }
+    public function could-not-load-credits() -> string { return @tr("Couldn't load credits"); }
+    public function could-not-update-blocked-artists() -> string { return @tr("Couldn't update blocked artists"); }
     public function added-to-playlist() -> string { return @tr("Added to playlist"); }
     public function already-in-playlist() -> string { return @tr("Already in playlist"); }
     public function bit-perfect-volume-blocked() -> string { return @tr("Unmute the app and set its volume to 100%, then try bit-perfect playback again."); }

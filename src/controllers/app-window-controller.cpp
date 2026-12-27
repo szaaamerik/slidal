@@ -369,6 +369,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       activity_(client_, covers_, window_),
       radio_(client_, favorites_, covers_, window_),
       credits_(client_, window_),
+      artist_credits_(client_, favorites_, covers_, window_),
       lyrics_(client_, window_),
       mixes_(client_, covers_),
       feed_module_(client_, favorites_, covers_, window_),
@@ -500,6 +501,20 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             open_entry({.kind = NavEntry::TrackCredits, .str_param = std::to_string(id), .title = std::string{title}}, true);
     });
     window_->global<CreditsView>().on_retry([this] { credits_.retry(); });
+    nav.on_open_artist_credits([this](const slint::SharedString &id, const slint::SharedString &name) {
+        if (!id.empty())
+            open_entry({.kind = NavEntry::ArtistCredits, .str_param = std::string{id}, .title = std::string{name}}, true);
+    });
+    auto &artist_credits_view = window_->global<ArtistCreditsView>();
+    artist_credits_view.on_select_role([this](int index) { artist_credits_.select_role(index); });
+    artist_credits_view.on_retry([this] { artist_credits_.retry(); });
+    auto &artist_actions = window_->global<ArtistActions>();
+    artist_actions.on_is_blocked([this](const slint::SharedString &id) {
+        return favorites_.is_favorite(tidal::fav_kind::blocked_artist, id);
+    });
+    artist_actions.on_toggle_block([this](const slint::SharedString &id, const slint::SharedString &name) {
+        toggle_artist_block(std::string{id}, name);
+    });
     nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
         case MediaKind::Album:
@@ -749,6 +764,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 library_.set_track_favorite(*track_id, favorite);
                 library_pages_.set_track_favorite(*track_id, favorite);
                 radio_.set_song_favorite(*track_id, favorite);
+                artist_credits_.set_track_favorite(*track_id, favorite);
                 player_.set_track_favorite(*track_id, favorite);
                 break;
             }
@@ -760,6 +776,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 library_.set_video_favorite(*track_id, favorite);
                 feed_module_.set_track_favorite(*track_id, favorite, true);
                 radio_.set_song_favorite(*track_id, favorite, true);
+                artist_credits_.set_track_favorite(*track_id, favorite, true);
                 player_.set_track_favorite(*track_id, favorite, true);
                 break;
             }
@@ -773,6 +790,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 library_.set_playlist_favorite(id, favorite);
                 if (std::string_view{window_->global<RadioView>().get_mix_id()} == id)
                     window_->global<RadioView>().set_is_favorite(favorite);
+                break;
+            case tidal::fav_kind::blocked_artist:
+                artists_.set_blocked(id, favorite);
                 break;
             }
         });
@@ -788,6 +808,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 library_.refresh_favorites(kind);
                 player_.refresh_favorite();
                 radio_.refresh_favorites(kind);
+                artist_credits_.refresh_favorites(kind);
                 break;
             case tidal::fav_kind::album:
                 albums_.refresh_favorites(kind);
@@ -798,6 +819,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             case tidal::fav_kind::playlist:
                 library_.refresh_favorites(kind);
                 radio_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::blocked_artist:
+                artists_.refresh_favorites(kind);
                 break;
             }
         });
@@ -1148,6 +1172,24 @@ void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
     favorites_.toggle(kind, std::move(id), done);
 }
 
+void AppWindowController::toggle_artist_block(std::string id, slint::SharedString name)
+{
+    const auto done = [this, id, name](std::optional<tidal::Error> error) {
+        auto &messages = window_->global<UiMessages>();
+        if (error) {
+            window_->global<Notifier>().invoke_show(
+                ui_error(window_, error->message, messages.invoke_could_not_update_blocked_artists()),
+                NotificationSeverity::Error);
+            return;
+        }
+        const bool blocked = favorites_.is_favorite(tidal::fav_kind::blocked_artist, id);
+        window_->global<Notifier>().invoke_show(
+            blocked ? messages.invoke_artist_blocked(name) : messages.invoke_artist_unblocked(name),
+            NotificationSeverity::Success);
+    };
+    favorites_.toggle(tidal::fav_kind::blocked_artist, std::move(id), done);
+}
+
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
     window_->global<Notifier>().invoke_show(ui_error(window_, error.message,
@@ -1277,6 +1319,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
             case NavEntry::Radio:
             case NavEntry::AlbumCredits:
             case NavEntry::TrackCredits:
+            case NavEntry::ArtistCredits:
             case NavEntry::Playlist:
             case NavEntry::Folder:
                 navigation.set_transition(NavTransition::Drill);
@@ -1302,11 +1345,16 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
 
     if (entry.kind != NavEntry::AlbumCredits && entry.kind != NavEntry::TrackCredits)
         credits_.close();
+    if (entry.kind != NavEntry::ArtistCredits)
+        artist_credits_.pause();
 
     switch (entry.kind) {
     case NavEntry::AlbumCredits:
     case NavEntry::TrackCredits:
         credits_.open(entry.kind == NavEntry::AlbumCredits, entry.str_param, entry.title);
+        break;
+    case NavEntry::ArtistCredits:
+        artist_credits_.open(entry.str_param, entry.title);
         break;
     case NavEntry::Feed:
         navigation.set_page(NavPage::Feed);
@@ -1418,6 +1466,7 @@ void AppWindowController::sign_out()
     library_pages_.clear();
     radio_.clear();
     credits_.close();
+    artist_credits_.clear();
     playlists_.clear();
     collaboration_.clear();
     albums_.clear();

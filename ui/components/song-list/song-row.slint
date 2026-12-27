@@ -27,6 +27,7 @@ export component SongRow inherits Clickable {
     in property <bool> show-track-analysis: false;
     in property <length> key-width;
     in property <bool> show-date-added: false;
+    in property <bool> show-credit: false;
     in property <bool> removable: false;
     in property <string> remove-label: @tr("Remove");
 
@@ -78,6 +79,7 @@ export component SongRow inherits Clickable {
         + (root.song.track.is-video ? ", " + @tr("Video") : "")
         + (root.song.track.is-explicit ? ", " + @tr("Explicit") : "")
         + (root.song.track.purchase-only ? ", " + @tr("Purchase required") : "")
+        + (root.show-credit && root.song.credit != "" ? ", " + root.song.credit : "")
         + ", " + Format.track-duration(root.song.track.duration)
         + (root.show-track-analysis && root.song.track.bpm > 0 ? ", " + @tr("{0} BPM", root.song.track.bpm) : "")
         + (root.show-track-analysis && root.key-label != "" ? ", " + @tr("Key: {0}", root.key-label) : "");
@@ -202,6 +204,18 @@ export component SongRow inherits Clickable {
                     root.open-album();
                 }
             }
+        }
+
+        if root.show-credit: Text {
+            horizontal-stretch: SongColumns.credit-stretch;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: root.song.credit;
+            font-size: Theme.caption-size;
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
         }
 
         if root.show-date-added: Text {

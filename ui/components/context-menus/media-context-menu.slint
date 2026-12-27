@@ -6,6 +6,7 @@ import { ConfirmDialog, FolderEditor, FolderPicker, Library, Navigation, Playlis
 import { LinkClipboard } from "../primitives/copy-link-button.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
+import { ArtistMenuItems } from "artist-menu-items.slint";
 
 component MediaMenuItem inherits MenuItem {
     fit-content: true;
@@ -153,6 +154,12 @@ export component MediaContextMenu inherits PopupWindow {
                         root.close();
                         LinkClipboard.copy-with-toast("https://tidal.com/" + root.share-path(item.kind) + item.id);
                     }
+                }
+
+                if root.target.kind == MediaKind.artist: ArtistMenuItems {
+                    artist-id: root.target.id;
+                    name: root.target.title;
+                    done => { root.close(); }
                 }
 
                 if root.target.kind == MediaKind.playlist: MediaMenuItem {

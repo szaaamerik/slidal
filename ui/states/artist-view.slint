@@ -13,6 +13,7 @@ export global ArtistView {
     in-out property <[Song]> top-tracks;
     in-out property <[DiscographyShelfRef]> discography;
     in-out property <bool> is-following: false;
+    in-out property <bool> is-blocked: false;
     in-out property <bool> has-radio: false;
     in-out property <bool> loading: false;
     in-out property <string> error;
@@ -30,6 +31,7 @@ export global ArtistView {
         top-tracks = [];
         discography = [];
         is-following = false;
+        is-blocked = false;
         has-radio = false;
         loading = false;
         error = "";

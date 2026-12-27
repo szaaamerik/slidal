@@ -25,6 +25,8 @@ std::string_view type_for(fav_kind kind)
         return "artists";
     case fav_kind::playlist:
         return "playlists";
+    case fav_kind::blocked_artist:
+        return "artists";
     }
     return "tracks";
 }
@@ -42,6 +44,8 @@ Route route_for(fav_kind kind)
         return routes::user_artists();
     case fav_kind::playlist:
         return routes::user_playlists();
+    case fav_kind::blocked_artist:
+        return routes::blocked_artists();
     }
     return routes::user_tracks();
 }
@@ -74,7 +78,7 @@ void FavoritesService::hydrate()
 {
     clear();
     for (const auto kind : {fav_kind::track, fav_kind::video, fav_kind::album, fav_kind::artist,
-                            fav_kind::playlist}) {
+                            fav_kind::playlist, fav_kind::blocked_artist}) {
         state(kind).load = LoadState::loading;
         pending_pages_.emplace_back(kind, std::string{});
     }

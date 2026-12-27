@@ -12,6 +12,7 @@ export component SongTableHeader inherits Rectangle {
     in property <length> key-width;
     in property <string> key-label;
     in property <bool> show-date-added: false;
+    in property <bool> show-credit: false;
     in property <bool> sortable: false;
     in property <SongSort> sort-column: SongSort.none;
     in property <bool> sort-ascending: true;
@@ -82,6 +83,13 @@ export component SongTableHeader inherits Rectangle {
             active: root.sort-column == SongSort.album;
             ascending: root.sort-ascending;
             clicked => { root.request-sort(SongSort.album); }
+        }
+
+        if root.show-credit: SongHeaderCell {
+            horizontal-stretch: SongColumns.credit-stretch;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: @tr("Roles");
         }
 
         if root.show-date-added: SongHeaderCell {

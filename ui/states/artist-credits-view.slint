@@ -1,0 +1,16 @@
+import { Song } from "../models/index.slint";
+
+export global ArtistCreditsView {
+    in-out property <string> artist-id;
+    in-out property <string> artist-name;
+    in-out property <[Song]> tracks;
+    in-out property <[string]> roles;
+    in-out property <int> role-index;
+    in-out property <int> loaded-count;
+    in-out property <bool> loading;
+    in-out property <bool> loading-more;
+    in-out property <string> error;
+    in-out property <bool> incomplete;
+    callback select-role(int);
+    callback retry();
+}

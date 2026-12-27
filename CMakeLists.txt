@@ -67,6 +67,7 @@ add_executable(slidal WIN32
     src/controllers/library_pages_controller.cpp
     src/controllers/album_controller.cpp
     src/controllers/artist_controller.cpp
+    src/controllers/artist_credits_controller.cpp
     src/controllers/search_controller.cpp
     src/controllers/equalizer_controller.cpp
     src/controllers/audio_output_controller.cpp

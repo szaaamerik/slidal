@@ -19,7 +19,8 @@ enum class fav_kind { track,
                       video,
                       album,
                       artist,
-                      playlist };
+                      playlist,
+                      blocked_artist };
 
 class FavoritesService
 {
@@ -77,7 +78,7 @@ class FavoritesService
                                                                fav_kind kind);
 
     TidalClient &client_;
-    std::array<KindState, 5> kinds_;
+    std::array<KindState, 6> kinds_;
     std::deque<std::pair<fav_kind, std::string>> pending_pages_;
     bool hydrating_{false};
     std::uint64_t generation_{0};
@@ -85,7 +86,7 @@ class FavoritesService
     ChangeListener on_change_;
     HydratedListener on_hydrated_;
     HydrateFailureListener on_hydrate_failed_;
-    std::array<bool, 5> retried_{};
+    std::array<bool, 6> retried_{};
 };
 
 } // namespace slidal::tidal
