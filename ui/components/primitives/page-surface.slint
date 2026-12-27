@@ -13,9 +13,18 @@ export component PageSurface inherits Rectangle {
         height: 100%;
         visible: root.page-active;
 
+        // Opacity must sit inside the pose: the renderer skips everything below a
+        // zero opacity, so the parked transform-scale would never be stored.
+        fade := Rectangle {
+            width: 100%;
+            height: 100%;
+
+            @children
+        }
+
         states [
             hidden when !root.page-active || !Navigation.armed : {
-                opacity: 0;
+                fade.opacity: 0;
                 y: Navigation.transition == NavTransition.refresh ? Theme.page-enter-offset : 0px;
                 x: Navigation.transition == NavTransition.slide-back ? -Theme.page-enter-offset
                     : Navigation.transition == NavTransition.slide-forward ? Theme.page-enter-offset
@@ -23,19 +32,17 @@ export component PageSurface inherits Rectangle {
                 transform-scale: Navigation.transition == NavTransition.drill ? Theme.page-drill-scale : 1.0;
             }
             entered when root.page-active && Navigation.armed : {
-                opacity: 1;
+                fade.opacity: 1;
                 x: 0px;
                 y: 0px;
                 transform-scale: 1.0;
                 in {
-                    animate opacity { duration: Theme.duration-fast; easing: linear; }
+                    animate fade.opacity { duration: Theme.duration-fast; easing: linear; }
                     animate x { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
                     animate y { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
                     animate transform-scale { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
                 }
             }
         ]
-
-        @children
     }
 }
