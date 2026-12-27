@@ -107,6 +107,10 @@ File and snippet licensing is documented in [REUSE.toml](REUSE.toml) and in sour
 
 Most of the code was written with AI. I used AI to draft implementations and then iterate on them, then reviewed the resulting code myself. I take responsibility for what ships.
 
+## Special thanks
+
+- [@huankinder](https://github.com/huankinder) - a huge amount of work on Slidal behind the scenes. He also maintains [his own fork](https://github.com/huankinder/slidal).
+
 ## Acknowledgements
 
 - [Slint](https://slint.dev) - declarative UI toolkit (GPL-3.0)
