@@ -6,7 +6,6 @@
 #include "core/tidal/routes.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <iterator>
 #include <memory>
@@ -21,25 +20,6 @@ namespace slidal
 namespace
 {
 
-std::string collaborator_initials(std::string_view name)
-{
-    std::string initials;
-    bool starts_word = true;
-    for (unsigned char character : name) {
-        if (!std::isalnum(character)) {
-            starts_word = true;
-            continue;
-        }
-        if (!starts_word)
-            continue;
-        initials.push_back(static_cast<char>(std::toupper(character)));
-        starts_word = false;
-        if (initials.size() == 2)
-            break;
-    }
-    return initials.empty() ? std::string{"?"} : initials;
-}
-
 constexpr std::size_t max_cached_playlists = 4;
 constexpr std::size_t max_cached_rows = 10000;
 
@@ -51,10 +31,10 @@ std::shared_ptr<slint::VectorModel<Song>> songs_model(std::vector<Song> songs)
 } // namespace
 
 LibraryController::LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                                     CoverLoader &covers,
+                                     CoverLoader &covers, CollaborationController &collaboration,
                                      std::shared_ptr<const TextCollator> collator,
                                      slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers), collator_(std::move(collator)),
+    : client_(client), favorites_(favorites), covers_(covers), collaboration_(collaboration), collator_(std::move(collator)),
       window_(std::move(window)), playlist_sort_(std::make_shared<SongSortState>(collator_))
 {
 }
@@ -98,11 +78,11 @@ void LibraryController::fetch_user_id()
         [this](std::string id) {
             user_id_loading_ = false;
             user_id_ = std::move(id);
+            collaboration_.set_user_id(user_id_);
             window_->global<Library>().set_user_id(slint::SharedString{user_id_});
             if (!current_owner_id_.empty() && window_->global<Navigation>().get_page() == NavPage::Playlist) {
                 auto &view = window_->global<PlaylistView>();
                 view.set_is_owned(current_owner_id_ == user_id_);
-                view.set_is_collaborator(current_collaborator_ids_.count(user_id_) != 0);
             }
             if (on_user_id_loaded_)
                 on_user_id_loaded_(user_id_);
@@ -193,15 +173,9 @@ void LibraryController::select(std::string_view playlist_id)
 
     current_items_modified_at_.reset();
     current_owner_id_.clear();
-    current_collaborator_ids_.clear();
+    collaboration_.select(id);
 
     auto &view = window_->global<PlaylistView>();
-    view.set_collaborator_count(0);
-    view.set_is_collaborator(false);
-    view.set_collaborators(
-        std::make_shared<slint::VectorModel<CollaboratorRef>>(std::vector<CollaboratorRef>{}));
-    view.set_collaborator_avatars(
-        std::make_shared<slint::VectorModel<CollaboratorRef>>(std::vector<CollaboratorRef>{}));
     view.set_error(slint::SharedString{});
 
     const auto found = std::find_if(collection_.playlists.begin(), collection_.playlists.end(),
@@ -224,7 +198,7 @@ void LibraryController::fetch_playlist_detail(std::string playlist_id, std::uint
 {
     client_.get_json<tidal::Playlist>(
         tidal::routes::playlist(playlist_id),
-        {{"include", "coverArt,owners,ownerProfiles,collaborators"}},
+        {{"include", "coverArt,owners,ownerProfiles.profileArt,collaborators.artist.profileArt"}},
         tidal::parse_playlist_detail,
         [this, generation](tidal::Playlist playlist) {
             if (generation != request_generation_)
@@ -243,8 +217,12 @@ void LibraryController::fetch_playlist_detail(std::string playlist_id, std::uint
             }
         },
         [this, generation, has_cached](tidal::Error error) {
-            if (generation != request_generation_ || has_cached)
+            if (generation != request_generation_)
                 return;
+            if (has_cached) {
+                collaboration_.show_unverified();
+                return;
+            }
             auto &view = window_->global<PlaylistView>();
             view.set_loading(false);
             view.set_error(ui_error(window_, error.message,
@@ -269,47 +247,8 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
     view.set_duration_seconds(playlist.duration);
     current_owner_id_ = playlist.owner_id;
 
-    if (playlist.collaborators_visible) {
-        current_collaborator_ids_.clear();
-        for (const auto &collaborator : playlist.collaborators)
-            current_collaborator_ids_.insert(collaborator.id);
-        view.set_collaborator_count(static_cast<int>(playlist.collaborators.size()));
-
-        std::vector<CollaboratorRef> people;
-        std::vector<CollaboratorRef> avatars;
-        people.reserve(playlist.collaborators.size() + 1);
-        if (!playlist.owner_id.empty() || !owner.empty()) {
-            people.push_back(CollaboratorRef{
-                slint::SharedString{playlist.owner_id},
-                slint::SharedString{owner},
-                slint::SharedString{collaborator_initials(owner)},
-                true,
-                !user_id_.empty() && playlist.owner_id == user_id_,
-            });
-        }
-        for (const auto &collaborator : playlist.collaborators) {
-            const std::string name = collaborator.username.empty()
-                ? std::string{window_->global<UiMessages>().invoke_collaborator().data()}
-                : collaborator.username;
-            CollaboratorRef person{
-                slint::SharedString{collaborator.id},
-                slint::SharedString{name},
-                slint::SharedString{collaborator_initials(name)},
-                false,
-                !user_id_.empty() && collaborator.id == user_id_,
-            };
-            if (avatars.size() < 4)
-                avatars.push_back(person);
-            people.push_back(std::move(person));
-        }
-        view.set_collaborators(
-            std::make_shared<slint::VectorModel<CollaboratorRef>>(std::move(people)));
-        view.set_collaborator_avatars(
-            std::make_shared<slint::VectorModel<CollaboratorRef>>(std::move(avatars)));
-    }
-
     view.set_is_owned(!user_id_.empty() && current_owner_id_ == user_id_);
-    view.set_is_collaborator(!user_id_.empty() && current_collaborator_ids_.count(user_id_) != 0);
+    collaboration_.show(playlist);
     view.set_is_public(playlist.access_type == "PUBLIC");
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, playlist.id));
 
@@ -583,7 +522,6 @@ void LibraryController::clear()
     user_id_.clear();
     user_id_loading_ = false;
     current_owner_id_.clear();
-    current_collaborator_ids_.clear();
     *playlist_sort_ = SongSortState{collator_};
     playlist_songs_.reset();
     playlist_sorted_.reset();

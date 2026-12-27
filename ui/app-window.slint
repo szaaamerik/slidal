@@ -30,10 +30,6 @@ import {
     FolderPickerDialog,
 } from "components/overlays/folder-picker-dialog.slint";
 import {
-    CollaboratorsDialogView,
-} from "components/overlays/collaborators-dialog.slint";
-import { InviteDialogView } from "components/overlays/invite-dialog.slint";
-import {
     JoinPlaylistDialogView,
 } from "components/overlays/join-playlist-dialog.slint";
 import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
@@ -109,8 +105,7 @@ import {
     FolderEditor,
     PlaylistPicker,
     FolderPicker,
-    CollaboratorsDialog,
-    InviteDialog,
+    Collaboration,
     JoinPlaylistDialog,
     ConfirmDialog,
     HomeView,
@@ -136,8 +131,7 @@ export {
     LyricsMode,
     PlaylistView,
     PlaylistPicker,
-    CollaboratorsDialog,
-    InviteDialog,
+    Collaboration,
     JoinPlaylistDialog,
     AlbumView,
     ArtistView,
@@ -291,7 +285,7 @@ export component AppWindow inherits Window {
     callback play-playlist-card(string, string, bool);
     callback queue-playlist-card(string, string);
     callback edit-playlist-card(string);
-    callback remove-track-from-playlist(int, string);
+    callback remove-track-from-playlist(int, string, bool);
     callback reload-playlist();
     callback open-bio-link(string);
     callback sidebar-toggle-requested();
@@ -522,8 +516,8 @@ export component AppWindow inherits Window {
                         edit-playlist => { PlaylistEditor.start-edit(); }
                         add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
                         retry => { root.reload-playlist(); }
-                        remove-track(track-id, item-id) => {
-                            root.remove-track-from-playlist(track-id, item-id);
+                        remove-track(track-id, item-id, is-video) => {
+                            root.remove-track-from-playlist(track-id, item-id, is-video);
                         }
                         delete-playlist => { ConfirmDialog.delete-playlist(PlaylistView.playlist-id); }
                     }
@@ -939,10 +933,6 @@ export component AppWindow inherits Window {
             root.remove-playlist-from-folder(FolderPicker.playlist-id, FolderPicker.parent-folder-id);
         }
     }
-
-    collaborators-dialog := CollaboratorsDialogView { }
-
-    invite-dialog := InviteDialogView { }
 
     join-playlist-dialog := JoinPlaylistDialogView { }
 

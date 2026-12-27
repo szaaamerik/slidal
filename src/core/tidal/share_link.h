@@ -8,7 +8,7 @@ namespace slidal::tidal
 {
 
 struct ShareLink {
-    enum class Kind { Unsupported, Album, Artist, Playlist, Track, Video, Mix };
+    enum class Kind { Unsupported, Album, Artist, Playlist, PlaylistInvite, Track, Video, Mix };
     Kind kind{Kind::Unsupported};
     std::string id;
 };

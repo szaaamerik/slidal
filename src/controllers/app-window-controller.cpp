@@ -355,7 +355,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       favorites_(client_),
       covers_(dispatch_to_ui),
       collator_(std::make_shared<TextCollator>("en-US")),
-      library_(client_, favorites_, covers_, collator_, window_),
+      collaboration_(client_, covers_, window_),
+      library_(client_, favorites_, covers_, collaboration_, collator_, window_),
       library_pages_(client_, favorites_, library_, covers_, collator_, window_),
       playlists_(client_, window_, library_, library_pages_, covers_),
       albums_(client_, favorites_, covers_, window_),
@@ -679,8 +680,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             playlists_.edit_playlist_from_card(std::string{playlist_id});
         });
     window_->on_remove_track_from_playlist(
-        [this](int track_id, const slint::SharedString &item_id) {
-            playlists_.remove_track(track_id, std::string{item_id});
+        [this](int track_id, const slint::SharedString &item_id, bool is_video) {
+            playlists_.remove_track(track_id, std::string{item_id}, is_video);
         });
     nav.on_back([this] { dismiss_search(); go_back(); });
     nav.on_forward([this] { dismiss_search(); go_forward(); });
@@ -688,6 +689,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const tidal::LibrarySnapshot &page, bool reset) {
             library_pages_.collection_page(page, reset);
         });
+    collaboration_.set_on_membership_changed([this] {
+        library_.refresh();
+        library_pages_.refresh_current();
+    });
     library_.set_on_user_id_loaded([this](std::string_view id) {
         std::uint64_t account_id{};
         const auto end = id.data() + id.size();
@@ -855,8 +860,11 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 
     window_->global<ConfirmDialog>().on_confirmed(
         [this] {
-            if (window_->global<ConfirmDialog>().get_action() == ConfirmAction::ClearCoverCache)
+            const auto action = window_->global<ConfirmDialog>().get_action();
+            if (action == ConfirmAction::ClearCoverCache)
                 settings_.clear_cover_cache();
+            else if (action == ConfirmAction::RemoveCollaborator || action == ConfirmAction::LeavePlaylist)
+                collaboration_.handle_confirm(action);
             else
                 playlists_.handle_confirm();
         });
@@ -1190,6 +1198,9 @@ bool AppWindowController::open_share_link(std::string_view text)
     case Kind::Playlist:
         open_card(tidal::routes::playlist(link->id), {{"include", "coverArt"}}, NavEntry::Playlist);
         break;
+    case Kind::PlaylistInvite:
+        collaboration_.open_invite(link->id);
+        break;
     case Kind::Mix:
         open_card(tidal::routes::playlist(link->id), {{"include", "coverArt"}}, NavEntry::Radio);
         break;
@@ -1402,6 +1413,7 @@ void AppWindowController::sign_out()
     radio_.clear();
     credits_.close();
     playlists_.clear();
+    collaboration_.clear();
     albums_.clear();
     artists_.clear();
     search_.clear();

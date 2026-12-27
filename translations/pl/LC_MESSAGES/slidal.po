@@ -274,12 +274,6 @@ msgstr[0] "Usunięto {n} okładkę ({0} MB)"
 msgstr[1] "Usunięto {n} okładki ({0} MB)"
 msgstr[2] "Usunięto {n} okładek ({0} MB)"
 
-msgid ", owner"
-msgstr ", właściciel"
-
-msgid ", you"
-msgstr ", Ty"
-
 
 msgid "About {0}"
 msgstr "Informacje o wykonawcy {0}"
@@ -374,9 +368,6 @@ msgstr "Utwórz"
 msgid "Create folder"
 msgstr "Utwórz folder"
 
-msgid "Create invite link"
-msgstr "Utwórz link z zaproszeniem"
-
 msgid "Create playlist or folder"
 msgstr "Utwórz playlistę lub folder"
 
@@ -427,9 +418,6 @@ msgstr "Wyłącz odtwarzanie losowe"
 
 msgid "Disc {0}"
 msgstr "Płyta {0}"
-
-msgid "Done"
-msgstr "Gotowe"
 
 msgid "Duration"
 msgstr "Czas trwania"
@@ -482,14 +470,8 @@ msgstr "Ukryj tekst utworu"
 msgid "Home"
 msgstr "Strona główna"
 
-msgid "Invite collaborators"
-msgstr "Zaproś współtwórców"
-
 msgid "Invite link"
 msgstr "Link z zaproszeniem"
-
-msgid "Invite people"
-msgstr "Zaproś osoby"
 
 msgid "Join"
 msgstr "Dołącz"
@@ -613,9 +595,6 @@ msgstr "Brak tekstu utworu"
 
 msgid "No mixes saved yet"
 msgstr "Brak zapisanych miksów"
-
-msgid "No one else has joined yet"
-msgstr "Nikt inny jeszcze nie dołączył"
 
 msgid "No playlists in this folder"
 msgstr "W tym folderze nie ma playlist"
@@ -767,9 +746,6 @@ msgstr "Przywróć"
 msgid "Retry"
 msgstr "Ponów"
 
-msgid "Turn off link"
-msgstr "Wyłącz link"
-
 
 msgid "Save"
 msgstr "Zapisz"
@@ -818,9 +794,6 @@ msgstr "Szukaj..."
 
 msgid "See all results for \"{0}\""
 msgstr "Zobacz wszystkie wyniki dla \"{0}\""
-
-msgid "Anyone with this link can join and edit the playlist."
-msgstr "Każdy, kto ma ten link, może dołączyć do playlisty i ją edytować."
 
 msgid "Show lyrics"
 msgstr "Pokaż tekst utworu"
@@ -915,9 +888,6 @@ msgstr "Zobacz listę twórców"
 msgid "Volume"
 msgstr "Głośność"
 
-msgid "You"
-msgstr "Ty"
-
 msgid "Anyone can find this playlist on your profile."
 msgstr "Każdy może znaleźć tę playlistę na Twoim profilu."
 
@@ -983,9 +953,6 @@ msgstr "Utwór jest już na playliście"
 
 msgid "This folder still has playlists"
 msgstr "W tym folderze nadal są playlisty"
-
-msgid "Collaborator"
-msgstr "Współtwórca"
 
 msgid "Couldn't add to playlist"
 msgstr "Nie udało się dodać utworu do playlisty"
@@ -1119,9 +1086,6 @@ msgstr "Obraz może mieć najwyżej 20 MB."
 msgid "Invite link turned off"
 msgstr "Link z zaproszeniem został wyłączony"
 
-msgid "This invite link is invalid or has expired"
-msgstr "Link z zaproszeniem jest nieprawidłowy lub wygasł"
-
 msgid "Joined playlist"
 msgstr "Dołączono do playlisty"
 
@@ -1169,9 +1133,6 @@ msgstr "Nie udało się wczytać części danych o twórcach."
 
 msgid "This account has no artist profile"
 msgstr "To konto nie ma profilu wykonawcy"
-
-msgid "This link doesn't grant editing access"
-msgstr "Ten link nie daje dostępu do edycji"
 
 msgid "This track is already in the playlist. Add it again?"
 msgstr "Ten utwór jest już na playliście. Dodać go ponownie?"
@@ -1802,3 +1763,159 @@ msgstr "Poziomy pasek przewijania"
 
 msgid "Vertical scrollbar"
 msgstr "Pionowy pasek przewijania"
+
+msgid "Removing..."
+msgstr "Usuwanie..."
+
+msgid "Can edit"
+msgstr "Może edytować"
+
+msgid "{0} (you)"
+msgstr "{0} (Ty)"
+
+msgid "View profile"
+msgstr "Pokaż profil"
+
+msgid "Remove {0}"
+msgstr "Usuń: {0}"
+
+msgid "{0} of {1} uses"
+msgstr "Użycia: {0} z {1}"
+
+msgid "Unlimited uses"
+msgstr "Bez limitu użyć"
+
+msgid "Turning off..."
+msgstr "Wyłączanie..."
+
+msgid "Turn off invite link"
+msgstr "Wyłącz link z zaproszeniem"
+
+msgid "Loading more people..."
+msgstr "Wczytywanie kolejnych osób..."
+
+msgid "Couldn't load everyone"
+msgstr "Nie udało się wczytać wszystkich osób"
+
+msgid "Creating link..."
+msgstr "Tworzenie linku..."
+
+msgid "Leaving..."
+msgstr "Opuszczanie..."
+
+msgid "Leave playlist..."
+msgstr "Opuść playlistę..."
+
+msgid "You're already a collaborator"
+msgstr "Jesteś już współtwórcą"
+
+msgid "Invited by {0}"
+msgstr "Zaprasza: {0}"
+
+msgid "You'll be able to add and remove tracks. Other collaborators will see your name and photo."
+msgstr "Będziesz mieć możliwość dodawania i usuwania utworów. Inni współtwórcy zobaczą Twoją nazwę i zdjęcie."
+
+msgid "Checking..."
+msgstr "Sprawdzanie..."
+
+msgid "Continue"
+msgstr "Dalej"
+
+msgid "Open playlist"
+msgstr "Otwórz playlistę"
+
+msgid "Invite people..."
+msgstr "Zaproś osoby..."
+
+msgid "You're no longer a collaborator on this playlist."
+msgstr "Nie jesteś już współtwórcą tej playlisty."
+
+msgid "Couldn't connect to TIDAL. Check your connection and try again."
+msgstr "Nie udało się połączyć z TIDAL. Sprawdź połączenie i spróbuj ponownie."
+
+msgid "TIDAL didn't allow this. Only the playlist owner can manage collaborators."
+msgstr "TIDAL na to nie zezwala. Tylko właściciel playlisty może zarządzać współtwórcami."
+
+msgid "TIDAL didn't allow this. Ask the playlist owner to remove you."
+msgstr "TIDAL na to nie zezwala. Poproś właściciela playlisty o usunięcie Cię."
+
+msgid "Couldn't refresh this playlist. Showing the last saved version."
+msgstr "Nie udało się odświeżyć playlisty. Widzisz ostatnio zapisaną wersję."
+
+msgid "Couldn't leave the playlist"
+msgstr "Nie udało się opuścić playlisty"
+
+msgid "Couldn't load invite links"
+msgstr "Nie udało się wczytać linków z zaproszeniem"
+
+msgid "Couldn't remove this person"
+msgstr "Nie udało się usunąć tej osoby"
+
+msgid "This invite link has expired. Ask the owner for a new one."
+msgstr "Ten link z zaproszeniem wygasł. Poproś właściciela o nowy."
+
+msgid "Invite link created and copied"
+msgstr "Utworzono i skopiowano link z zaproszeniem"
+
+msgid "This invite link isn't valid or was turned off. Ask the owner for a new one."
+msgstr "Ten link z zaproszeniem jest nieprawidłowy lub został wyłączony. Poproś właściciela o nowy."
+
+msgid "This invite link has no uses left. Ask the owner for a new one."
+msgstr "Limit użyć tego linku został wyczerpany. Poproś właściciela o nowy."
+
+msgid "Leave"
+msgstr "Opuść"
+
+msgid "You won't be able to edit this playlist unless you're invited again."
+msgstr "Nie będzie można edytować tej playlisty bez ponownego zaproszenia."
+
+msgid "Leave \"{0}\"?"
+msgstr "Opuścić „{0}”?"
+
+msgid "You left \"{0}\""
+msgstr "Opuszczono „{0}”"
+
+msgid "This link opens a TIDAL page, not an invite. Invite links contain \"/invite\"."
+msgstr "Ten link prowadzi do strony TIDAL, a nie do zaproszenia. Linki z zaproszeniem zawierają „/invite”."
+
+msgid "This is your own playlist. Send the link to someone else."
+msgstr "To Twoja playlista. Wyślij ten link innej osobie."
+
+msgid "This person is no longer a collaborator."
+msgstr "Ta osoba nie jest już współtwórcą."
+
+msgid "This playlist has reached TIDAL's collaborator limit."
+msgstr "Ta playlista osiągnęła limit współtwórców w TIDAL."
+
+msgid "They won't be able to edit this playlist unless you invite them again."
+msgstr "Ta osoba nie będzie mogła edytować playlisty bez ponownego zaproszenia."
+
+msgid "Remove {0}?"
+msgstr "Usunąć: {0}?"
+
+msgid "An invite link is still on, so they could use it to join again. Turn it off to prevent that."
+msgstr "Link z zaproszeniem nadal działa, więc ta osoba może dołączyć ponownie. Wyłącz go, aby temu zapobiec."
+
+msgid "{0} was removed"
+msgstr "Usunięto: {0}"
+
+msgid "Too many attempts. Wait a moment and try again."
+msgstr "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie."
+
+msgid "You've reached TIDAL's limit for invite links. Turn one off and try again."
+msgstr "Osiągnięto limit linków z zaproszeniem w TIDAL. Wyłącz jeden z nich i spróbuj ponownie."
+
+msgid "TIDAL user"
+msgstr "Użytkownik TIDAL"
+
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} element"
+msgstr[1] "{n} elementy"
+msgstr[2] "{n} elementów"
+
+msgid "Create invite link"
+msgstr "Utwórz link z zaproszeniem"
+
+msgid "Anyone with the link can join and edit"
+msgstr "Każdy z linkiem może dołączyć i edytować"

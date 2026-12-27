@@ -1,19 +1,33 @@
 import { Theme } from "../../theme.slint";
-import { DialogShell } from "./dialog-shell.slint";
-import { DialogBody } from "./dialog-body.slint";
-import { DialogFooter } from "./dialog-footer.slint";
+import { MediaKind } from "../../enums/index.slint";
 import { JoinPlaylistDialog } from "../../states/index.slint";
+import { CollaboratorAvatar } from "../media/collaborator-avatar.slint";
+import { MediaInfo } from "../media/media-info.slint";
 import { ActionButton } from "../primitives/action-button.slint";
 import { InputField } from "../primitives/input-field.slint";
+import { DialogBody } from "./dialog-body.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { DialogShell } from "./dialog-shell.slint";
 
 export component JoinPlaylistDialogView inherits DialogShell {
+    private property <bool> previewing: JoinPlaylistDialog.has-preview;
+    private property <bool> working: JoinPlaylistDialog.checking || JoinPlaylistDialog.joining;
+
     open: JoinPlaylistDialog.visible;
     focus-target => { code-field.focus-input(); }
-    busy: JoinPlaylistDialog.busy;
-    panel-label: @tr("Join a playlist");
-    panel-subtitle: @tr("Paste a playlist invite link");
+    busy: JoinPlaylistDialog.joining;
+    panel-label: root.previewing && JoinPlaylistDialog.already-member
+        ? @tr("You're already a collaborator") : @tr("Join a playlist");
+    panel-subtitle: root.previewing ? "" : @tr("Paste a playlist invite link");
     panel-closable: false;
-    dismissed => { JoinPlaylistDialog.visible = false; }
+    dismissed => {
+        JoinPlaylistDialog.canceled();
+        JoinPlaylistDialog.visible = false;
+    }
+
+    changed previewing => {
+        if root.previewing { primary-action.focus(); }
+    }
 
     VerticalLayout {
         DialogBody {
@@ -21,26 +35,75 @@ export component JoinPlaylistDialogView inherits DialogShell {
                 padding-left: Theme.spacing-lg;
                 padding-right: Theme.spacing-lg;
                 padding-bottom: Theme.spacing-md;
-                spacing: Theme.spacing-md;
 
-                code-field := InputField {
-                    max-width: root.panel-actual-width - 2 * Theme.spacing-lg;
-                    placeholder: @tr("Invite link");
-                    text <=> JoinPlaylistDialog.code;
-                    enabled: !JoinPlaylistDialog.busy;
-                    label: @tr("Invite link");
-                    accepted => {
-                        if (!JoinPlaylistDialog.busy) {
-                            JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                Rectangle {
+                    height: root.previewing ? 0px : Theme.control-md;
+                    visible: !root.previewing;
+
+                    code-field := InputField {
+                        width: 100%;
+                        max-width: root.panel-actual-width - 2 * Theme.spacing-lg;
+                        placeholder: @tr("Invite link");
+                        text <=> JoinPlaylistDialog.code;
+                        enabled: !root.working && !root.previewing;
+                        label: @tr("Invite link");
+                        accepted => {
+                            if !root.working {
+                                JoinPlaylistDialog.look-up(JoinPlaylistDialog.code);
+                            }
                         }
                     }
                 }
 
-                if JoinPlaylistDialog.error != "" : Text {
-                    text: JoinPlaylistDialog.error;
-                    font-size: Theme.small-size;
-                    color: Theme.danger;
-                    wrap: word-wrap;
+                if root.previewing || JoinPlaylistDialog.error != "": VerticalLayout {
+                    padding-top: root.previewing ? 0px : Theme.spacing-md;
+                    spacing: Theme.spacing-md;
+
+                    if root.previewing: Rectangle {
+                        height: Theme.control-xl;
+
+                        MediaInfo {
+                            width: 100%;
+                            cover: JoinPlaylistDialog.cover;
+                            kind: MediaKind.playlist;
+                            cover-size: Theme.control-xl;
+                            title: JoinPlaylistDialog.playlist-title;
+                            subtitle: @tr("{n} item" | "{n} items" % JoinPlaylistDialog.item-count);
+                        }
+                    }
+
+                    if root.previewing && JoinPlaylistDialog.owner-name != "": HorizontalLayout {
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
+
+                        CollaboratorAvatar {
+                            initials: JoinPlaylistDialog.owner-initials;
+                            photo: JoinPlaylistDialog.owner-photo;
+                            avatar-size: Theme.control-sm;
+                        }
+
+                        Text {
+                            text: @tr("Invited by {0}", JoinPlaylistDialog.owner-name);
+                            font-size: Theme.small-size;
+                            color: Theme.text-secondary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    if root.previewing && !JoinPlaylistDialog.already-member: Text {
+                        text: @tr("You'll be able to add and remove tracks. Other collaborators will see your name and photo.");
+                        font-size: Theme.small-size;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    if JoinPlaylistDialog.error != "": Text {
+                        text: JoinPlaylistDialog.error;
+                        font-size: Theme.small-size;
+                        color: Theme.danger-bright;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }
@@ -48,16 +111,25 @@ export component JoinPlaylistDialogView inherits DialogShell {
         DialogFooter {
             ActionButton {
                 label: @tr("Cancel");
-                is-disabled: JoinPlaylistDialog.busy;
+                is-disabled: JoinPlaylistDialog.joining;
                 clicked => { root.request-dismiss(); }
             }
 
-            ActionButton {
-                label: JoinPlaylistDialog.busy ? @tr("Joining...") : @tr("Join");
+            primary-action := ActionButton {
+                label: JoinPlaylistDialog.joining ? @tr("Joining...")
+                    : JoinPlaylistDialog.checking ? @tr("Checking...")
+                    : !root.previewing ? @tr("Continue")
+                    : JoinPlaylistDialog.already-member ? @tr("Open playlist") : @tr("Join");
                 primary: true;
-                is-disabled: JoinPlaylistDialog.busy || JoinPlaylistDialog.code == "";
+                is-disabled: root.working || (!root.previewing && JoinPlaylistDialog.code == "");
                 clicked => {
-                    JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                    if !root.previewing {
+                        JoinPlaylistDialog.look-up(JoinPlaylistDialog.code);
+                    } else if JoinPlaylistDialog.already-member {
+                        JoinPlaylistDialog.open-joined();
+                    } else {
+                        JoinPlaylistDialog.join();
+                    }
                 }
             }
         }

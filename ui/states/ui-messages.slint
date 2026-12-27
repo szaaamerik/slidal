@@ -11,7 +11,6 @@ export global UiMessages {
     public function audio-seek-failed() -> string { return @tr("Couldn't jump to that point"); }
     public function audio-stream-failed() -> string { return @tr("The audio stream stopped"); }
     public function cannot-delete-playlists-inside() -> string { return @tr("This folder still has playlists"); }
-    public function collaborator() -> string { return @tr("Collaborator"); }
     public function could-not-add-to-playlist() -> string { return @tr("Couldn't add to playlist"); }
     public function could-not-change-connect-shuffle() -> string { return @tr("Couldn't change shuffle in TIDAL Connect"); }
     public function could-not-change-connect-repeat() -> string { return @tr("Couldn't change repeat in TIDAL Connect"); }
@@ -65,7 +64,6 @@ export global UiMessages {
     public function folder-deleted() -> string { return @tr("Folder deleted"); }
     public function image-must-be-20-mb-or-smaller() -> string { return @tr("Image must be 20 MB or smaller."); }
     public function invite-link-revoked() -> string { return @tr("Invite link turned off"); }
-    public function invite-not-found-or-expired() -> string { return @tr("This invite link is invalid or has expired"); }
     public function joined-playlist() -> string { return @tr("Joined playlist"); }
     public function keychain-read-failed() -> string { return @tr("Couldn't read your saved session"); }
     public function keychain-remove-failed() -> string { return @tr("Couldn't remove your saved session"); }
@@ -86,7 +84,6 @@ export global UiMessages {
     public function sign-in-expired() -> string { return @tr("Sign-in expired"); }
     public function sign-in-failed() -> string { return @tr("Couldn't sign in"); }
     public function this-account-has-no-artist-profile() -> string { return @tr("This account has no artist profile"); }
-    public function this-invite-is-not-for-collaborators() -> string { return @tr("This link doesn't grant editing access"); }
     public function tidal-unreachable() -> string { return @tr("Couldn't connect to TIDAL. Check your connection and reopen Slidal."); }
     public function track-playback-failed(title: string, reason: string) -> string { return @tr("Couldn't play {0} ({1})", title, reason); }
     public function track-unavailable() -> string { return @tr("Track unavailable"); }
@@ -95,6 +92,34 @@ export global UiMessages {
     public function tracks-already-in-playlist() -> string { return @tr("Tracks already in playlist"); }
     public function video-protected() -> string { return @tr("This video is protected and can't be played"); }
     public function video-unavailable() -> string { return @tr("This video can't be played right now"); }
+    public function already-left-playlist() -> string { return @tr("You're no longer a collaborator on this playlist."); }
+    public function check-connection-and-retry() -> string { return @tr("Couldn't connect to TIDAL. Check your connection and try again."); }
+    public function collaboration-not-allowed() -> string { return @tr("TIDAL didn't allow this. Only the playlist owner can manage collaborators."); }
+    public function could-not-check-playlist-access() -> string { return @tr("Couldn't refresh this playlist. Showing the last saved version."); }
+    public function could-not-leave-playlist() -> string { return @tr("Couldn't leave the playlist"); }
+    public function could-not-load-invites() -> string { return @tr("Couldn't load invite links"); }
+    public function could-not-remove-person() -> string { return @tr("Couldn't remove this person"); }
+    public function invite-expired() -> string { return @tr("This invite link has expired. Ask the owner for a new one."); }
+    public function invite-link-copied() -> string { return @tr("Invite link created and copied"); }
+    public function invite-unavailable() -> string { return @tr("This invite link isn't valid or was turned off. Ask the owner for a new one."); }
+    public function invite-used-up() -> string { return @tr("This invite link has no uses left. Ask the owner for a new one."); }
+    public function leave() -> string { return @tr("Leave"); }
+    public function leave-not-allowed() -> string { return @tr("TIDAL didn't allow this. Ask the playlist owner to remove you."); }
+    public function leave-playlist-message() -> string { return @tr("You won't be able to edit this playlist unless you're invited again."); }
+    public function leave-playlist-title(name: string) -> string { return @tr("Leave \"{0}\"?", name); }
+    public function left-playlist(name: string) -> string { return @tr("You left \"{0}\"", name); }
+    public function link-is-not-an-invite() -> string { return @tr("This link opens a TIDAL page, not an invite. Invite links contain \"/invite\"."); }
+    public function own-invite() -> string { return @tr("This is your own playlist. Send the link to someone else."); }
+    public function person-already-removed() -> string { return @tr("This person is no longer a collaborator."); }
+    public function playlist-is-full() -> string { return @tr("This playlist has reached TIDAL's collaborator limit."); }
+    public function remove() -> string { return @tr("Remove"); }
+    public function remove-person-message() -> string { return @tr("They won't be able to edit this playlist unless you invite them again."); }
+    public function remove-person-title(name: string) -> string { return @tr("Remove {0}?", name); }
+    public function remove-person-with-link-message() -> string { return @tr("An invite link is still on, so they could use it to join again. Turn it off to prevent that."); }
+    public function removed-person(name: string) -> string { return @tr("{0} was removed", name); }
+    public function too-many-attempts() -> string { return @tr("Too many attempts. Wait a moment and try again."); }
+    public function too-many-invites() -> string { return @tr("You've reached TIDAL's limit for invite links. Turn one off and try again."); }
+    public function unnamed-person() -> string { return @tr("TIDAL user"); }
     public function webview-runtime-missing(url: string) -> string { return @tr("Install WebView2 from {0}, then try signing in again.", url); }
 
     public function choose-receiver-certificate() -> string { return @tr("Choose a certificate"); }

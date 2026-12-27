@@ -4,6 +4,7 @@
 
 #include "controllers/album_controller.h"
 #include "controllers/artist_controller.h"
+#include "controllers/collaboration_controller.h"
 #include "controllers/connect_controller.h"
 #include "controllers/cover_loader.h"
 #include "controllers/activity_controller.h"
@@ -109,6 +110,7 @@ class AppWindowController
     tidal::FavoritesService favorites_;
     CoverLoader covers_;
     std::shared_ptr<const TextCollator> collator_;
+    CollaborationController collaboration_;
     LibraryController library_;
     LibraryPagesController library_pages_;
     PlaylistController playlists_;

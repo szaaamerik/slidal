@@ -1,11 +1,23 @@
 export global JoinPlaylistDialog {
     in-out property <bool> visible: false;
     in-out property <string> code: "";
-    in-out property <bool> busy: false;
+    in-out property <bool> checking: false;
+    in-out property <bool> joining: false;
     in-out property <string> error: "";
+    in-out property <bool> has-preview: false;
+    in-out property <bool> already-member: false;
+    in-out property <string> playlist-title;
+    in-out property <int> item-count;
+    in-out property <image> cover;
+    in-out property <string> owner-name;
+    in-out property <string> owner-initials;
+    in-out property <image> owner-photo;
 
     callback open-requested();
-    callback submit-requested(string);
+    callback look-up(string);
+    callback join();
+    callback open-joined();
+    callback canceled();
 
     public function open() {
         self.open-requested();

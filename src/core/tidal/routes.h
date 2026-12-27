@@ -150,25 +150,36 @@ inline Route playlist_items(std::string_view id)
             true};
 }
 
+inline Route playlist_collaborator_profiles(std::string_view id)
+{
+    return {openapi_base, "playlists/" + std::string{id} + "/relationships/collaboratorProfiles",
+            jsonapi_accept, true};
+}
+
 inline Route playlist_collaborators(std::string_view id)
 {
     return {openapi_base, "playlists/" + std::string{id} + "/relationships/collaborators",
             jsonapi_accept, true};
 }
 
-inline Route shares()
+inline Route playlist_invites()
 {
-    return {openapi_base, "shares", jsonapi_accept, true};
+    return {openapi_base, "resourceGrantInvitations", jsonapi_accept, true};
 }
 
-inline Route share(std::string_view id)
+inline Route playlist_invite(std::string_view id)
 {
-    return {openapi_base, "shares/" + std::string{id}, jsonapi_accept, true};
+    return {openapi_base, "resourceGrantInvitations/" + std::string{id}, jsonapi_accept, true};
 }
 
-inline Route saved_shares()
+inline Route collaborator_grants()
 {
-    return {openapi_base, "savedShares", jsonapi_accept, true};
+    return {openapi_base, "resourceGrants", jsonapi_accept, true};
+}
+
+inline Route collaborator_grant(std::string_view id)
+{
+    return {openapi_base, "resourceGrants/" + std::string{id}, jsonapi_accept, true};
 }
 
 inline Route album(std::string_view id)

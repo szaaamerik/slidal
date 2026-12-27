@@ -9,7 +9,6 @@
 #include "controllers/ui_dispatch.h"
 #include "core/file_picker.h"
 #include "core/hash.h"
-#include "core/tidal/collaboration.h"
 #include "core/tidal/json.h"
 #include "core/tidal/routes.h"
 
@@ -101,6 +100,15 @@ std::optional<bool> parse_ok(simdjson::dom::element)
     return true;
 }
 
+bool is_editable_by(const tidal::Playlist &playlist, std::string_view user_id)
+{
+    if (user_id.empty() || playlist.owner_id == user_id)
+        return true;
+    const bool may_be_listed_later = !playlist.collaborators_cursor.empty();
+    return may_be_listed_later ||
+           std::ranges::contains(playlist.collaborators, user_id, &tidal::PlaylistCollaborator::id);
+}
+
 std::string playlist_ref_body(const std::string &playlist_id)
 {
     return tidal::json::emit([&](tidal::json::Writer &w) {
@@ -140,12 +148,6 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     confirm.on_canceled([this] { cancel_confirm(); });
     window_->global<PlaylistPicker>().on_choose(
         [this](const slint::SharedString &playlist_id) { choose_playlist(std::string{playlist_id}); });
-    window_->global<InviteDialog>().on_open_requested([this] { open_invite_dialog(); });
-    window_->global<InviteDialog>().on_create_requested([this] { create_invite(); });
-    window_->global<InviteDialog>().on_revoke_requested([this] { revoke_invite(); });
-    window_->global<JoinPlaylistDialog>().on_open_requested([this] { open_join_dialog(); });
-    window_->global<JoinPlaylistDialog>().on_submit_requested(
-        [this](const slint::SharedString &code) { join_with_code(std::string{code}); });
 }
 
 void PlaylistController::clear()
@@ -156,27 +158,11 @@ void PlaylistController::clear()
     picker_radio_refs_.reset();
     cancel_confirm();
     window_->global<ConfirmDialog>().set_visible(false);
-    invite_share_ = {};
-    invite_playlist_id_.clear();
 
     auto &picker = window_->global<PlaylistPicker>();
     picker.set_visible(false);
     picker.set_loading(false);
     picker.set_error(slint::SharedString{});
-
-    auto &invite = window_->global<InviteDialog>();
-    invite.set_visible(false);
-    invite.set_busy(false);
-    invite.set_error(slint::SharedString{});
-    invite.set_link(slint::SharedString{});
-    invite.set_expires_text(slint::SharedString{});
-    invite.set_created(false);
-
-    auto &join = window_->global<JoinPlaylistDialog>();
-    join.set_visible(false);
-    join.set_busy(false);
-    join.set_error(slint::SharedString{});
-    join.set_code(slint::SharedString{});
 
     auto &folder_editor = window_->global<FolderEditor>();
     folder_editor.set_visible(false);
@@ -185,8 +171,6 @@ void PlaylistController::clear()
     folder_editor.set_folder_id(slint::SharedString{});
     folder_editor.set_name(slint::SharedString{});
     folder_editor.set_error(slint::SharedString{});
-
-    window_->global<CollaboratorsDialog>().set_visible(false);
 }
 
 void PlaylistController::confirm_editor()
@@ -622,7 +606,8 @@ void PlaylistController::begin_picker_session(std::shared_ptr<ItemRefs> radio_re
 
 void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string cursor)
 {
-    tidal::Params params = {{"sort", "-lastModifiedAt"}, {"include", "items.coverArt"}};
+    tidal::Params params = {{"sort", "-lastModifiedAt"},
+                            {"include", "items.coverArt,items.owners,items.collaborators"}};
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
@@ -632,7 +617,10 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
             if (generation != picker_generation_)
                 return;
 
+            const auto user_id = window_->global<Library>().get_user_id();
             for (const auto &playlist : snapshot.playlists) {
+                if (!is_editable_by(playlist, user_id))
+                    continue;
                 const std::string url = tidal::cover_url(playlist.cover, k_picker_cover_size);
                 slint::Image cover = covers_.get(url);
                 picker_model_->push_back(PlaylistRef{slint::SharedString{playlist.id},
@@ -1036,13 +1024,15 @@ void PlaylistController::handle_confirm()
     case ConfirmAction::CopyAddAll:
         finish_playlist_copy(false);
         break;
+    case ConfirmAction::RemoveCollaborator:
+    case ConfirmAction::LeavePlaylist:
     case ConfirmAction::ClearCoverCache:
     case ConfirmAction::None:
         break;
     }
 }
 
-void PlaylistController::remove_track(int track_id, std::string item_id)
+void PlaylistController::remove_track(int track_id, std::string item_id, bool is_video)
 {
     auto &view = window_->global<PlaylistView>();
     const std::string playlist_id{view.get_playlist_id()};
@@ -1052,7 +1042,7 @@ void PlaylistController::remove_track(int track_id, std::string item_id)
     const auto body = tidal::json::emit([&](tidal::json::Writer &writer) {
         writer.arr("data", [&](tidal::json::Writer &data) {
             data.obj_item([&](tidal::json::Writer &entry) {
-                entry.kv("type", "tracks");
+                entry.kv("type", is_video ? "videos" : "tracks");
                 entry.kv("id", std::to_string(track_id));
                 entry.obj("meta", [&](tidal::json::Writer &meta) { meta.kv("itemId", item_id); });
             });
@@ -1066,168 +1056,6 @@ void PlaylistController::remove_track(int track_id, std::string item_id)
             library_pages_.refresh_current();
         },
         [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_remove_track()); });
-}
-
-void PlaylistController::open_invite_dialog()
-{
-    const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
-    if (playlist_id.empty())
-        return;
-
-    auto &dialog = window_->global<InviteDialog>();
-    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
-                         std::chrono::system_clock::now().time_since_epoch())
-                         .count();
-    if (playlist_id != invite_playlist_id_ || (invite_share_.expires_at > 0 && invite_share_.expires_at <= now)) {
-        invite_playlist_id_ = playlist_id;
-        invite_share_ = {};
-        dialog.set_created(false);
-        dialog.set_link(slint::SharedString{});
-        dialog.set_expires_text(slint::SharedString{});
-    }
-
-    dialog.set_error(slint::SharedString{});
-    dialog.set_visible(true);
-}
-
-void PlaylistController::create_invite()
-{
-    auto &dialog = window_->global<InviteDialog>();
-    const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
-    if (playlist_id.empty() || dialog.get_busy())
-        return;
-
-    dialog.set_busy(true);
-    dialog.set_error(slint::SharedString{});
-
-    const std::string body =
-        tidal::collaborator_share_body(playlist_id, tidal::share_expiry_iso(7));
-    client_.mutate_json<tidal::PlaylistShare>(
-        tidal::http_method::post, tidal::routes::shares(), {}, body,
-        tidal::parse_playlist_share,
-        [this, playlist_id](tidal::PlaylistShare share) {
-            auto &dialog = window_->global<InviteDialog>();
-            dialog.set_busy(false);
-            if (share.id.empty() || share.code.empty()) {
-                dialog.set_error(window_->global<UiMessages>().invoke_could_not_create_invite());
-                return;
-            }
-
-            invite_share_ = share;
-            dialog.set_link(slint::SharedString{
-                tidal::playlist_invite_link(playlist_id, share.code)});
-            dialog.set_expires_text(slint::SharedString{format_added_date(share.expires_at)});
-            dialog.set_created(true);
-        },
-        [this](tidal::Error error) {
-            auto &dialog = window_->global<InviteDialog>();
-            dialog.set_busy(false);
-            dialog.set_error(ui_error(window_, error.message,
-                         window_->global<UiMessages>().invoke_could_not_create_invite()));
-        });
-}
-
-void PlaylistController::revoke_invite()
-{
-    auto &dialog = window_->global<InviteDialog>();
-    if (invite_share_.id.empty() || dialog.get_busy())
-        return;
-
-    dialog.set_busy(true);
-    dialog.set_error(slint::SharedString{});
-
-    client_.mutate_json<bool>(
-        tidal::http_method::del, tidal::routes::share(invite_share_.id), {}, "", parse_ok,
-        [this](bool) {
-            auto &dialog = window_->global<InviteDialog>();
-            invite_share_ = {};
-            dialog.set_busy(false);
-            dialog.set_created(false);
-            dialog.set_link(slint::SharedString{});
-            dialog.set_expires_text(slint::SharedString{});
-            window_->global<Notifier>().invoke_show(
-                window_->global<UiMessages>().invoke_invite_link_revoked(), NotificationSeverity::Success);
-        },
-        [this](tidal::Error error) {
-            auto &dialog = window_->global<InviteDialog>();
-            dialog.set_busy(false);
-            dialog.set_error(ui_error(window_, error.message,
-                         window_->global<UiMessages>().invoke_could_not_revoke_invite()));
-        });
-}
-
-void PlaylistController::open_join_dialog()
-{
-    auto &dialog = window_->global<JoinPlaylistDialog>();
-    dialog.set_code(slint::SharedString{});
-    dialog.set_error(slint::SharedString{});
-    dialog.set_busy(false);
-    dialog.set_visible(true);
-}
-
-void PlaylistController::join_with_code(std::string code)
-{
-    auto &dialog = window_->global<JoinPlaylistDialog>();
-    if (dialog.get_busy())
-        return;
-
-    code = tidal::extract_invite_code(code);
-    if (code.empty()) {
-        dialog.set_error(window_->global<UiMessages>().invoke_enter_an_invite_link());
-        return;
-    }
-
-    dialog.set_busy(true);
-    dialog.set_error(slint::SharedString{});
-
-    client_.get_json<tidal::PlaylistShare>(
-        tidal::routes::shares(),
-        {{"filter[code]", code}, {"include", "sharedResources"}},
-        tidal::parse_playlist_share,
-        [this](tidal::PlaylistShare share) {
-            auto &dialog = window_->global<JoinPlaylistDialog>();
-            if (share.id.empty() || share.playlist_id.empty()) {
-                dialog.set_busy(false);
-                dialog.set_error(window_->global<UiMessages>().invoke_invite_not_found_or_expired());
-                return;
-            }
-            if (share.role != "COLLABORATOR") {
-                dialog.set_busy(false);
-                dialog.set_error(window_->global<UiMessages>().invoke_this_invite_is_not_for_collaborators());
-                return;
-            }
-
-            const std::string playlist_id = share.playlist_id;
-            client_.mutate_json<tidal::SavedShare>(
-                tidal::http_method::post, tidal::routes::saved_shares(), {},
-                tidal::saved_share_body(share.id), tidal::parse_saved_share,
-                [this, playlist_id](tidal::SavedShare) {
-                    auto &dialog = window_->global<JoinPlaylistDialog>();
-                    dialog.set_busy(false);
-                    dialog.set_visible(false);
-                    dialog.set_code(slint::SharedString{});
-                    window_->global<Notifier>().invoke_show(
-                        window_->global<UiMessages>().invoke_joined_playlist(), NotificationSeverity::Success);
-                    refresh_views();
-                    window_->global<Navigation>().invoke_open_playlist(
-                        slint::SharedString{playlist_id});
-                },
-                [this](tidal::Error error) {
-                    auto &dialog = window_->global<JoinPlaylistDialog>();
-                    dialog.set_busy(false);
-                    dialog.set_error(ui_error(window_, error.message,
-                         window_->global<UiMessages>().invoke_could_not_join_playlist()));
-                });
-        },
-        [this](tidal::Error error) {
-            auto &dialog = window_->global<JoinPlaylistDialog>();
-            dialog.set_busy(false);
-            if (error.status == 404 || error.code == "parse")
-                dialog.set_error(window_->global<UiMessages>().invoke_invite_not_found_or_expired());
-            else
-                dialog.set_error(ui_error(window_, error.message,
-                         window_->global<UiMessages>().invoke_could_not_resolve_invite()));
-        });
 }
 
 void PlaylistController::refresh_views()

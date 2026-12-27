@@ -1,0 +1,24 @@
+import { CollaboratorRef, InviteRef } from "../models/index.slint";
+
+export global Collaboration {
+    in-out property <[CollaboratorRef]> people;
+    in-out property <int> collaborator-count: 0;
+    in-out property <bool> people-loading: false;
+    in-out property <bool> people-error: false;
+    in-out property <string> revoking-id;
+
+    in-out property <[InviteRef]> invites;
+    in-out property <bool> invites-loading: false;
+    in-out property <bool> invites-failed: false;
+    in-out property <bool> creating: false;
+    in-out property <string> pending-invite;
+    in-out property <string> error;
+
+    callback opened();
+    callback retry-people();
+    callback retry-invites();
+    callback create-invite();
+    callback turn-off-invite(string);
+    callback remove-person(string, string);
+    callback leave();
+}

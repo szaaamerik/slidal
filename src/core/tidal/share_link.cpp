@@ -64,6 +64,10 @@ std::optional<ShareLink> parse_share_link(std::string_view text)
     }
     if (resource == "playlist" && is_uuid(id))
         return ShareLink{Kind::Playlist, std::string{id}};
+    if (resource == "playlist" && id.ends_with("/invite") && is_uuid(id.substr(0, id.size() - 7))) {
+        const auto code = ada::url_search_params{url->get_search()}.get("code");
+        return code && is_uuid(*code) ? ShareLink{Kind::PlaylistInvite, std::string{*code}} : ShareLink{};
+    }
     if (resource == "mix" && !id.empty() && std::ranges::all_of(id, [](char ch) {
         return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_';
     }))

@@ -2,6 +2,7 @@
 
 #include "app-window.h"
 
+#include "controllers/collaboration_controller.h"
 #include "controllers/cover_loader.h"
 #include "controllers/song_rows.h"
 #include "core/text_collation.h"
@@ -17,7 +18,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -28,7 +28,8 @@ class LibraryController
 {
   public:
     LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                      CoverLoader &covers, std::shared_ptr<const TextCollator> collator,
+                      CoverLoader &covers, CollaborationController &collaboration,
+                      std::shared_ptr<const TextCollator> collator,
                       slint::ComponentHandle<AppWindow> window);
 
     void refresh();
@@ -71,6 +72,7 @@ class LibraryController
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
+    CollaborationController &collaboration_;
     std::shared_ptr<const TextCollator> collator_;
     slint::ComponentHandle<AppWindow> window_;
     struct CachedItems {
@@ -87,7 +89,6 @@ class LibraryController
     std::unordered_map<std::string, CachedItems> items_cache_;
     std::optional<std::int64_t> current_items_modified_at_;
     std::uint64_t cache_clock_{0};
-    std::unordered_set<std::string> current_collaborator_ids_;
     std::string user_id_;
     bool user_id_loading_{};
     std::string current_owner_id_;

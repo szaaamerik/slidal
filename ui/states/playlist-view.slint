@@ -1,4 +1,4 @@
-import { CollaboratorRef, Song } from "../models/index.slint";
+import { Song } from "../models/index.slint";
 import { SongSort } from "../enums/index.slint";
 
 export global PlaylistView {
@@ -14,11 +14,8 @@ export global PlaylistView {
     in-out property <[Song]> songs;
     in-out property <int> video-count;
     out property <int> track-count: songs.length - video-count;
-    in-out property <[CollaboratorRef]> collaborators;
-    in-out property <[CollaboratorRef]> collaborator-avatars;
     in-out property <bool> is-owned: false;
     in-out property <bool> is-collaborator: false;
-    in-out property <int> collaborator-count: 0;
     out property <bool> can-edit: is-owned || is-collaborator;
     in-out property <bool> is-public: false;
     in-out property <bool> is-favorite: false;
@@ -42,11 +39,8 @@ export global PlaylistView {
         cover-url = "";
         songs = [];
         video-count = 0;
-        collaborators = [];
-        collaborator-avatars = [];
         is-owned = false;
         is-collaborator = false;
-        collaborator-count = 0;
         is-public = false;
         is-favorite = false;
         loading = false;

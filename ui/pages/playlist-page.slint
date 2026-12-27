@@ -2,8 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
 import {
-    CollaboratorsDialog,
-    InviteDialog,
+    Collaboration,
     Layout,
     Library,
     Navigation,
@@ -23,6 +22,7 @@ import { SearchBar } from "../components/search/search-bar.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
+import { CollaborationPopover } from "../components/overlays/collaboration-popover.slint";
 import { DetailHeader } from "../components/media/detail-header.slint";
 import {
     CollaboratorAvatar,
@@ -39,8 +39,28 @@ export component PlaylistPage inherits PageSurface {
     callback edit-playlist;
     callback add-to-queue;
     callback delete-playlist;
-    callback remove-track(int, string);
+    callback remove-track(int, string, bool);
     callback retry;
+
+    private property <bool> can-collaborate: PlaylistView.is-owned || Collaboration.collaborator-count > 0;
+    private property <string> people-label: Collaboration.collaborator-count == 0 ? @tr("Invite people...")
+        : @tr("{n} collaborator" | "{n} collaborators" % Collaboration.collaborator-count);
+    private property <int> first-collaborator: Collaboration.people.length > Collaboration.collaborator-count ? 1 : 0;
+    private property <length> people-x;
+    private property <length> people-y;
+
+    function show-people(left: length, bottom: length) {
+        root.people-x = left - root.absolute-position.x - Theme.spacing-md;
+        root.people-y = bottom - root.absolute-position.y + Theme.spacing-xs;
+        Collaboration.opened();
+        people-popover.show();
+    }
+
+    people-popover := CollaborationPopover {
+        anchor-x: root.people-x;
+        anchor-y: root.people-y;
+        height-limit: Math.max(240px, root.height - root.people-y - Theme.spacing-sm);
+    }
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
@@ -73,7 +93,7 @@ export component PlaylistPage inherits PageSurface {
                 overflow: elide;
             }
 
-            if PlaylistView.owner-name != "" || PlaylistView.is-owned || PlaylistView.collaborator-count > 0: HorizontalLayout {
+            if PlaylistView.owner-name != "" || root.can-collaborate: HorizontalLayout {
                 alignment: start;
                 spacing: Theme.spacing-xs;
 
@@ -112,27 +132,30 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if !root.compact-mode && PlaylistView.collaborator-count > 0: HorizontalLayout {
+                if root.can-collaborate: Text {
+                    text: "·";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if !root.compact-mode && Collaboration.collaborator-count > 0: HorizontalLayout {
                     spacing: Theme.spacing-xs;
                     cross-axis-alignment: center;
 
-                    for person in PlaylistView.collaborator-avatars: CollaboratorAvatar {
-                        initials: person.initials;
+                    for index in Math.min(Collaboration.collaborator-count, 4): CollaboratorAvatar {
+                        initials: Collaboration.people[index + root.first-collaborator].initials;
+                        photo: Collaboration.people[index + root.first-collaborator].photo;
                         avatar-size: Theme.control-sm;
                     }
                 }
 
-                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: LinkText {
+                if root.can-collaborate: LinkText {
                     min-width: Theme.cover-lg;
-                    text: PlaylistView.collaborator-count == 0 ? @tr("Invite collaborators")
-                        : @tr("{n} collaborator" | "{n} collaborators" % PlaylistView.collaborator-count);
-                    text-color: Theme.text-secondary;
+                    text: root.people-label;
                     clicked => {
-                        if (PlaylistView.collaborator-count == 0) {
-                            InviteDialog.open();
-                        } else {
-                            CollaboratorsDialog.visible = true;
-                        }
+                        root.show-people(self.absolute-position.x, self.absolute-position.y + self.height);
                     }
                 }
             }
@@ -354,7 +377,7 @@ export component PlaylistPage inherits PageSurface {
             }
 
             remove(index, item-id) => {
-                root.remove-track(PlaylistView.songs[index].track.id, item-id);
+                root.remove-track(PlaylistView.songs[index].track.id, item-id, PlaylistView.songs[index].track.is-video);
             }
         }
     }

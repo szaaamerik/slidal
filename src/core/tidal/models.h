@@ -15,7 +15,14 @@ namespace slidal::tidal
 
 struct PlaylistCollaborator {
     std::string id;
-    std::string username;
+    std::string name;
+    int artist_id{0};
+    std::vector<ArtworkFile> photo;
+};
+
+struct PlaylistCollaboratorPage {
+    std::vector<PlaylistCollaborator> collaborators;
+    std::string next_cursor;
 };
 
 struct Playlist {
@@ -24,9 +31,11 @@ struct Playlist {
     std::string description;
     std::vector<ArtworkFile> cover;
     std::vector<PlaylistCollaborator> collaborators;
+    std::string collaborators_cursor;
     std::string owner_name;
     std::string owner_id;
     int owner_artist_id{0};
+    std::vector<ArtworkFile> owner_photo;
     std::string share_url;
     std::string access_type;
     std::string playlist_type;
@@ -51,22 +60,6 @@ struct Folder {
 
     [[nodiscard]] static Folder from_v2(simdjson::dom::element resource,
                                         const IncludedMap &included);
-};
-
-struct PlaylistShare {
-    std::string id;
-    std::string code;
-    std::string role;
-    std::string playlist_id;
-    std::int64_t created_at{0};
-    std::int64_t expires_at{0};
-    std::optional<int> max_uses;
-    std::optional<int> use_count;
-};
-
-struct SavedShare {
-    std::string id;
-    std::int64_t created_at{0};
 };
 
 struct TrackArtist {
@@ -297,12 +290,7 @@ struct DynamicModulesPage {
 
 [[nodiscard]] std::optional<ArtworkStatus> parse_artwork_status(simdjson::dom::element root);
 
-[[nodiscard]] std::optional<std::vector<PlaylistCollaborator>>
-parse_collaborators(simdjson::dom::element root);
-
-[[nodiscard]] std::optional<PlaylistShare> parse_playlist_share(simdjson::dom::element root);
-
-[[nodiscard]] std::optional<SavedShare> parse_saved_share(simdjson::dom::element root);
+[[nodiscard]] std::optional<PlaylistCollaboratorPage> parse_collaborators(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root);
 

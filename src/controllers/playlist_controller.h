@@ -37,7 +37,7 @@ class PlaylistController
     void open_copy_playlist_picker(std::string source_id, std::string title);
     void choose_playlist(std::string playlist_id);
     void edit_playlist_from_card(std::string playlist_id);
-    void remove_track(int track_id, std::string item_id);
+    void remove_track(int track_id, std::string item_id, bool is_video);
     void handle_confirm();
 
   private:
@@ -45,11 +45,6 @@ class PlaylistController
 
     void open_radio_copy_picker();
     void cancel_confirm();
-    void open_invite_dialog();
-    void create_invite();
-    void revoke_invite();
-    void open_join_dialog();
-    void join_with_code(std::string code);
     void fetch_picker_page(std::uint64_t generation, std::string cursor);
     void add_track_to_playlist(std::string playlist_id, int track_id, bool allow_duplicates,
                                bool is_video);
@@ -119,8 +114,6 @@ class PlaylistController
     bool duplicate_is_video_{false};
     std::string pending_copy_target_id_;
     std::shared_ptr<ItemRefs> pending_copy_refs_;
-    tidal::PlaylistShare invite_share_;
-    std::string invite_playlist_id_;
     std::jthread cover_io_;
 };
 

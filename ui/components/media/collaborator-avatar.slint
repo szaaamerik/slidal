@@ -2,22 +2,32 @@ import { Theme } from "../../theme.slint";
 
 export component CollaboratorAvatar inherits Rectangle {
     in property <string> initials: "";
+    in property <image> photo;
     in property <length> avatar-size: Theme.cover-sm;
 
     width: root.avatar-size;
     height: root.avatar-size;
     border-radius: root.avatar-size / 2;
     background: Theme.selected-bg;
-    border-width: 1px;
+    border-width: root.photo.width > 0 ? 0px : 1px;
     border-color: Theme.border;
+    clip: true;
 
-    Text {
+    if root.photo.width == 0: Text {
         text: root.initials;
-        font-size: Theme.caption-size;
+        font-size: root.avatar-size > Theme.control-sm ? Theme.caption-size : Theme.badge-size;
         font-weight: Theme.font-weight-semibold;
         color: Theme.text-primary;
         horizontal-alignment: center;
         vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    if root.photo.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.photo;
+        image-fit: cover;
         accessible-role: none;
     }
 }
